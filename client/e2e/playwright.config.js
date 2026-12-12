@@ -1,0 +1,79 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { defineConfig } from '@playwright/test';
+
+/**
+ * Phase 2.7 — Authenticated browser E2E (Playwright).
+ *
+ * Playwright-managed isolated stack. `webServer` launches BOTH services:
+ *
+ *   1. Isolated backend  — `node scripts/e2e-server.cjs` (MongoMemoryServer,
+ *      NODE_ENV=test, test JWT secret, ENFORCED membership auth) on :5055.
+ *   2. Frontend           — Vite dev (`npm run dev -- --host 127.0.0.1
+ *      --port 5174 --strictPort`) on :5174, proxying `/api` to the backend;
+ *      Socket.IO connects directly to the isolated backend.
+ *
+ * No production URL/credentials are referenced. `reuseExistingServer: false`
+ * guarantees a fresh isolated stack for every run and that Playwright tears
+ * both processes down afterwards (no reliance on persistent shell jobs).
+ */
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const CLIENT_DIR = path.resolve(__dirname, '..');            // client/
+const SERVER_DIR = path.resolve(CLIENT_DIR, '..', 'server'); // server/
+
+const BACKEND_PORT = 5055;  // 5000 is occupied by a stale isolated backend that cannot be terminated here
+const FRONTEND_PORT = 5174;
+const BASE_URL = `http://127.0.0.1:${FRONTEND_PORT}`;
+const BACKEND_URL = `http://127.0.0.1:${BACKEND_PORT}`;
+
+export default defineConfig({
+  testDir: path.join(__dirname, 'specs'),
+  timeout: 90_000,
+  expect: { timeout: 20_000 },
+  fullyParallel: false,
+  workers: 1,
+  retries: 0,
+  reporter: [['list']],
+  use: {
+    baseURL: BASE_URL,
+    headless: true,
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+  },
+  projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
+
+  webServer: [
+    {
+      // Isolated backend (MongoMemoryServer only, never production).
+      command: `node scripts/e2e-server.cjs`,
+      cwd: SERVER_DIR,
+      url: `${BACKEND_URL}/api/health`,
+      reuseExistingServer: false,
+      // First run downloads the MongoDB binary for MongoMemoryServer (~600MB),
+      // which can take several minutes; subsequent runs reuse the cache and
+      // start quickly. A generous timeout avoids killing the backend mid-
+      // download on a cold cache.
+      timeout: 360_000,
+      env: {
+        NODE_ENV: 'test',
+        PORT: String(BACKEND_PORT),
+        JWT_SECRET: 'e2e_jwt_secret_queueless_not_for_production',
+        MEMBERSHIP_AUTH_MODE: 'ENFORCED',
+        INVITATION_PREVIEW_ENABLED: 'false',
+      },
+    },
+    {
+      // Frontend (Vite dev, strictPort); REST is proxied and Socket.IO is direct.
+      command: `npm run dev -- --host 127.0.0.1 --port ${FRONTEND_PORT} --strictPort`,
+      cwd: CLIENT_DIR,
+      url: `${BASE_URL}/`,
+      reuseExistingServer: false,
+      timeout: 60_000,
+      env: {
+        VITE_API_PROXY_TARGET: BACKEND_URL,
+        VITE_SOCKET_URL: BACKEND_URL,
+      },
+    },
+  ],
+});

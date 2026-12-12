@@ -1,0 +1,579 @@
+{
+  "viewport": "mobile",
+  "public": [
+    {
+      "route": "/login",
+      "url": "/login",
+      "errors": [],
+      "audit": {
+        "title": "client",
+        "textLen": 265,
+        "bodyText": "QueueLess Join the queue. Not the crowd. Welcome back Sign in to your QueueLess account Email address Password Login as Customer Organization Admin Organization",
+        "docW": 390,
+        "winW": 390,
+        "badClassCount": 0,
+        "badClass": [],
+        "darkCount": 0,
+        "dark": [],
+        "lowCount": 0,
+        "low": [],
+        "overflowCount": 0,
+        "overflow": []
+      }
+    },
+    {
+      "route": "/register",
+      "url": "/register",
+      "errors": [],
+      "audit": {
+        "title": "client",
+        "textLen": 263,
+        "bodyText": "QueueLess Join the queue. Not the crowd. Create your account Join QueueLess and skip the physical lines Full name Email address Phone (optional) Password Confir",
+        "docW": 390,
+        "winW": 390,
+        "badClassCount": 0,
+        "badClass": [],
+        "darkCount": 0,
+        "dark": [],
+        "lowCount": 0,
+        "low": [],
+        "overflowCount": 0,
+        "overflow": []
+      }
+    }
+  ],
+  "roles": {
+    "customer": [
+      {
+        "route": "/directory",
+        "url": "/directory",
+        "redirected": false,
+        "navErr": null,
+        "errors": [],
+        "audit": {
+          "title": "client",
+          "textLen": 719,
+          "bodyText": "QueueLess GLOBAL DIRECTORY Logout Home Global Directory Universal Organization Discovery • Zero Wait Times Skip The Physical Queue. Join Digitally From Anywhere",
+          "docW": 390,
+          "winW": 390,
+          "badClassCount": 0,
+          "badClass": [],
+          "darkCount": 0,
+          "dark": [],
+          "lowCount": 1,
+          "low": [
+            {
+              "text": "Logout",
+              "ratio": 1,
+              "fg": "rgb(255, 255, 255)",
+              "bg": "rgb(255,255,255)",
+              "size": 12,
+              "cls": "text-xs font-semibold px-4 py-2 rounded-xl bg-gradient-"
+            }
+          ],
+          "overflowCount": 0,
+          "overflow": []
+        }
+      },
+      {
+        "route": "/org/org5",
+        "url": "/org/org5",
+        "redirected": false,
+        "navErr": null,
+        "errors": [],
+        "audit": {
+          "title": "client",
+          "textLen": 471,
+          "bodyText": "Back to Directory HEALTHCARE Home Org5 O Org5 Verified QueueLess Tenant • Virtual Tickets & Appointments Active LOCATIONS 1 STATUS Open For Queuing Select a Loc",
+          "docW": 390,
+          "winW": 390,
+          "badClassCount": 0,
+          "badClass": [],
+          "darkCount": 0,
+          "dark": [],
+          "lowCount": 0,
+          "low": [],
+          "overflowCount": 0,
+          "overflow": []
+        }
+      },
+      {
+        "route": "/org/org5/services",
+        "url": "/org/org5/services",
+        "redirected": false,
+        "navErr": null,
+        "errors": [],
+        "audit": {
+          "title": "client",
+          "textLen": 548,
+          "bodyText": "Back to Branches Home Org5 Service Desks branch1 Live Queue & Appointment Desks Choose YourService Desk Get a real-time virtual token and skip the physical queu",
+          "docW": 390,
+          "winW": 390,
+          "badClassCount": 0,
+          "badClass": [],
+          "darkCount": 0,
+          "dark": [],
+          "lowCount": 0,
+          "low": [],
+          "overflowCount": 0,
+          "overflow": []
+        }
+      },
+      {
+        "route": "/join/org5/6b17834ea4d210aafd616a8a",
+        "url": "/join/org5/6b17834ea4d210aafd616a8a",
+        "redirected": false,
+        "navErr": null,
+        "errors": [],
+        "audit": {
+          "title": "client",
+          "textLen": 50,
+          "bodyText": "Preparing Queue Loading live counter information…",
+          "docW": 390,
+          "winW": 390,
+          "badClassCount": 0,
+          "badClass": [],
+          "darkCount": 0,
+          "dark": [],
+          "lowCount": 0,
+          "low": [],
+          "overflowCount": 0,
+          "overflow": []
+        }
+      },
+      {
+        "route": "/book/org5/6b17834ea4d210aafd616a8a",
+        "url": "/book/org5/6b17834ea4d210aafd616a8a",
+        "redirected": false,
+        "navErr": null,
+        "errors": [],
+        "audit": {
+          "title": "client",
+          "textLen": 273,
+          "bodyText": "Back Book Appointment Org5 Schedule Appointment Reserve a time slot for serv1 Branch: branch1 · Times shown in branch local time Select Date Available Time Slot",
+          "docW": 390,
+          "winW": 390,
+          "badClassCount": 0,
+          "badClass": [],
+          "darkCount": 0,
+          "dark": [],
+          "lowCount": 0,
+          "low": [],
+          "overflowCount": 0,
+          "overflow": []
+        }
+      },
+      {
+        "route": "/customer/dashboard",
+        "url": "/customer/dashboard",
+        "redirected": false,
+        "navErr": null,
+        "errors": [],
+        "audit": {
+          "title": "client",
+          "textLen": 367,
+          "bodyText": "Q Q QA Customer qa.customer@queueless.qa Profile Log out Real-Time Verified Activity Welcome back, QA! Your QueueLess dashboard automatically tracks all your ap",
+          "docW": 390,
+          "winW": 390,
+          "badClassCount": 0,
+          "badClass": [],
+          "darkCount": 0,
+          "dark": [],
+          "lowCount": 0,
+          "low": [],
+          "overflowCount": 0,
+          "overflow": []
+        }
+      },
+      {
+        "route": "/customer/my-queue",
+        "url": "/customer/my-queue",
+        "redirected": false,
+        "navErr": null,
+        "errors": [],
+        "audit": {
+          "title": "client",
+          "textLen": 243,
+          "bodyText": "Q Q QA Customer qa.customer@queueless.qa Profile Log out No Active Token You don't have a queue token right now. Explore organizations, pick a service, and grab",
+          "docW": 390,
+          "winW": 390,
+          "badClassCount": 0,
+          "badClass": [],
+          "darkCount": 0,
+          "dark": [],
+          "lowCount": 0,
+          "low": [],
+          "overflowCount": 0,
+          "overflow": []
+        }
+      },
+      {
+        "route": "/customer/history",
+        "url": "/customer/history",
+        "redirected": false,
+        "navErr": null,
+        "errors": [],
+        "audit": {
+          "title": "client",
+          "textLen": 374,
+          "bodyText": "Q Q QA Customer qa.customer@queueless.qa Profile Log out Visit History All your completed, cancelled, and no-show visits across organizations. All Visits 0 Comp",
+          "docW": 390,
+          "winW": 390,
+          "badClassCount": 0,
+          "badClass": [],
+          "darkCount": 0,
+          "dark": [],
+          "lowCount": 0,
+          "low": [],
+          "overflowCount": 0,
+          "overflow": []
+        }
+      },
+      {
+        "route": "/my-appointments",
+        "url": "/my-appointments",
+        "redirected": false,
+        "navErr": null,
+        "errors": [],
+        "audit": {
+          "title": "client",
+          "textLen": 396,
+          "bodyText": "Q Q QA Customer qa.customer@queueless.qa Profile Log out My Appointments Check in on arrival to convert your appointment into an immediate priority queue ticket",
+          "docW": 390,
+          "winW": 390,
+          "badClassCount": 0,
+          "badClass": [],
+          "darkCount": 0,
+          "dark": [],
+          "lowCount": 0,
+          "low": [],
+          "overflowCount": 0,
+          "overflow": []
+        }
+      }
+    ],
+    "admin": [
+      {
+        "route": "/workspace",
+        "url": "/workspace",
+        "redirected": false,
+        "navErr": null,
+        "errors": [],
+        "audit": {
+          "title": "client",
+          "textLen": 445,
+          "bodyText": "Q QueueLess Org5 Org5 ORGANIZATION MANAGER WORKSPACE Overview Queue Operations ORGANIZATION MANAGEMENT Counters Staff INSIGHTS Reports SETTINGS Settings QO QA O",
+          "docW": 395,
+          "winW": 390,
+          "badClassCount": 0,
+          "badClass": [],
+          "darkCount": 0,
+          "dark": [],
+          "lowCount": 0,
+          "low": [],
+          "overflowCount": 0,
+          "overflow": []
+        }
+      },
+      {
+        "route": "/workspace/operations",
+        "url": "/workspace/operations",
+        "redirected": false,
+        "navErr": null,
+        "errors": [],
+        "audit": {
+          "title": "client",
+          "textLen": 407,
+          "bodyText": "Q QueueLess Org5 Org5 ORGANIZATION MANAGER WORKSPACE Overview Queue Operations ORGANIZATION MANAGEMENT Counters Staff INSIGHTS Reports SETTINGS Settings QO QA O",
+          "docW": 390,
+          "winW": 390,
+          "badClassCount": 0,
+          "badClass": [],
+          "darkCount": 0,
+          "dark": [],
+          "lowCount": 0,
+          "low": [],
+          "overflowCount": 0,
+          "overflow": []
+        }
+      },
+      {
+        "route": "/workspace/manage",
+        "url": "/workspace/manage",
+        "redirected": false,
+        "navErr": null,
+        "errors": [],
+        "audit": {
+          "title": "client",
+          "textLen": 481,
+          "bodyText": "Q QueueLess Org5 Org5 ORGANIZATION MANAGER WORKSPACE Overview Queue Operations ORGANIZATION MANAGEMENT Counters Staff INSIGHTS Reports SETTINGS Settings QO QA O",
+          "docW": 390,
+          "winW": 390,
+          "badClassCount": 0,
+          "badClass": [],
+          "darkCount": 0,
+          "dark": [],
+          "lowCount": 0,
+          "low": [],
+          "overflowCount": 0,
+          "overflow": []
+        }
+      },
+      {
+        "route": "/workspace/team",
+        "url": "/workspace/team",
+        "redirected": false,
+        "navErr": null,
+        "errors": [],
+        "audit": {
+          "title": "client",
+          "textLen": 221,
+          "bodyText": "Organization Workspace QueueLess Logout No active organization workspace You do not have an active organization membership. Owner/Manager access requires an act",
+          "docW": 390,
+          "winW": 390,
+          "badClassCount": 0,
+          "badClass": [],
+          "darkCount": 0,
+          "dark": [],
+          "lowCount": 0,
+          "low": [],
+          "overflowCount": 0,
+          "overflow": []
+        }
+      },
+      {
+        "route": "/workspace/reports",
+        "url": "/workspace/reports",
+        "redirected": false,
+        "navErr": null,
+        "errors": [],
+        "audit": {
+          "title": "client",
+          "textLen": 221,
+          "bodyText": "Organization Workspace QueueLess Logout No active organization workspace You do not have an active organization membership. Owner/Manager access requires an act",
+          "docW": 390,
+          "winW": 390,
+          "badClassCount": 0,
+          "badClass": [],
+          "darkCount": 0,
+          "dark": [],
+          "lowCount": 0,
+          "low": [],
+          "overflowCount": 0,
+          "overflow": []
+        }
+      },
+      {
+        "route": "/admin/dashboard",
+        "url": "/admin/dashboard",
+        "redirected": false,
+        "navErr": null,
+        "errors": [],
+        "audit": {
+          "title": "client",
+          "textLen": 261,
+          "bodyText": "Q QueueLess Organization workspace Organization ADMIN WORKSPACE WORKSPACE Overview QR Desk ORGANIZATION MANAGEMENT Counters Staff SETTINGS Settings QO QA Org Ad",
+          "docW": 390,
+          "winW": 390,
+          "badClassCount": 0,
+          "badClass": [],
+          "darkCount": 0,
+          "dark": [],
+          "lowCount": 0,
+          "low": [],
+          "overflowCount": 0,
+          "overflow": []
+        }
+      },
+      {
+        "route": "/admin/services",
+        "url": "/admin/services",
+        "redirected": false,
+        "navErr": null,
+        "errors": [],
+        "audit": {
+          "title": "client",
+          "textLen": 237,
+          "bodyText": "Q QueueLess Organization workspace Organization ADMIN WORKSPACE WORKSPACE Overview QR Desk ORGANIZATION MANAGEMENT Counters Staff SETTINGS Settings QO QA Org Ad",
+          "docW": 390,
+          "winW": 390,
+          "badClassCount": 0,
+          "badClass": [],
+          "darkCount": 0,
+          "dark": [],
+          "lowCount": 0,
+          "low": [],
+          "overflowCount": 0,
+          "overflow": []
+        }
+      },
+      {
+        "route": "/admin/counters",
+        "url": "/admin/counters",
+        "redirected": false,
+        "navErr": null,
+        "errors": [],
+        "audit": {
+          "title": "client",
+          "textLen": 599,
+          "bodyText": "Q QueueLess Organization workspace Organization ADMIN WORKSPACE WORKSPACE Overview QR Desk ORGANIZATION MANAGEMENT Counters Staff SETTINGS Settings QO QA Org Ad",
+          "docW": 390,
+          "winW": 390,
+          "badClassCount": 0,
+          "badClass": [],
+          "darkCount": 0,
+          "dark": [],
+          "lowCount": 0,
+          "low": [],
+          "overflowCount": 0,
+          "overflow": []
+        }
+      },
+      {
+        "route": "/admin/staff",
+        "url": "/admin/staff",
+        "redirected": false,
+        "navErr": null,
+        "errors": [],
+        "audit": {
+          "title": "client",
+          "textLen": 744,
+          "bodyText": "Q QueueLess Organization workspace Organization ADMIN WORKSPACE WORKSPACE Overview QR Desk ORGANIZATION MANAGEMENT Counters Staff SETTINGS Settings QO QA Org Ad",
+          "docW": 390,
+          "winW": 390,
+          "badClassCount": 0,
+          "badClass": [],
+          "darkCount": 0,
+          "dark": [],
+          "lowCount": 0,
+          "low": [],
+          "overflowCount": 0,
+          "overflow": []
+        }
+      },
+      {
+        "route": "/admin/qr",
+        "url": "/admin/qr",
+        "redirected": false,
+        "navErr": null,
+        "errors": [],
+        "audit": {
+          "title": "client",
+          "textLen": 1095,
+          "bodyText": "Q QueueLess Organization workspace Organization ADMIN WORKSPACE WORKSPACE Overview QR Desk ORGANIZATION MANAGEMENT Counters Staff SETTINGS Settings QO QA Org Ad",
+          "docW": 390,
+          "winW": 390,
+          "badClassCount": 0,
+          "badClass": [],
+          "darkCount": 0,
+          "dark": [],
+          "lowCount": 1,
+          "low": [
+            {
+              "text": "Print Stand",
+              "ratio": 1.05,
+              "fg": "rgb(255, 255, 255)",
+              "bg": "rgb(248,250,252)",
+              "size": 12,
+              "cls": ""
+            }
+          ],
+          "overflowCount": 0,
+          "overflow": []
+        }
+      },
+      {
+        "route": "/admin/settings",
+        "url": "/admin/settings",
+        "redirected": false,
+        "navErr": null,
+        "errors": [],
+        "audit": {
+          "title": "client",
+          "textLen": 774,
+          "bodyText": "Q QueueLess Organization workspace Organization ADMIN WORKSPACE WORKSPACE Overview QR Desk ORGANIZATION MANAGEMENT Counters Staff SETTINGS Settings QO QA Org Ad",
+          "docW": 390,
+          "winW": 390,
+          "badClassCount": 0,
+          "badClass": [],
+          "darkCount": 0,
+          "dark": [],
+          "lowCount": 0,
+          "low": [],
+          "overflowCount": 0,
+          "overflow": []
+        }
+      },
+      {
+        "route": "/staff/dashboard",
+        "url": "/staff/dashboard",
+        "redirected": false,
+        "navErr": null,
+        "errors": [],
+        "audit": {
+          "title": "client",
+          "textLen": 427,
+          "bodyText": "Counter & Staff Operational Console Logged in as QA Org Admin (ORGANIZATION_ADMIN) counter2 Counter ACTIVE INACTIVE Live Queue Appointments My History CURRENTLY",
+          "docW": 390,
+          "winW": 390,
+          "badClassCount": 0,
+          "badClass": [],
+          "darkCount": 0,
+          "dark": [],
+          "lowCount": 0,
+          "low": [],
+          "overflowCount": 0,
+          "overflow": []
+        }
+      }
+    ],
+    "staff": [
+      {
+        "route": "/staff/dashboard",
+        "url": "/staff/dashboard",
+        "redirected": false,
+        "navErr": null,
+        "errors": [],
+        "audit": {
+          "title": "client",
+          "textLen": 410,
+          "bodyText": "Counter & Staff Operational Console Logged in as QA Staff (STAFF) counter2 Counter ACTIVE INACTIVE Live Queue Appointments My History CURRENTLY SERVING DESK No ",
+          "docW": 390,
+          "winW": 390,
+          "badClassCount": 0,
+          "badClass": [],
+          "darkCount": 0,
+          "dark": [],
+          "lowCount": 0,
+          "low": [],
+          "overflowCount": 0,
+          "overflow": []
+        }
+      }
+    ],
+    "super": [
+      {
+        "route": "/super-admin/dashboard",
+        "url": "/super-admin/dashboard",
+        "redirected": false,
+        "navErr": null,
+        "errors": [],
+        "audit": {
+          "title": "client",
+          "textLen": 1004,
+          "bodyText": "Super Admin Workspace QueueLess Platform Administration Logout Overview Organizations 1 Invitations Platform Users Audit Logs Overview Welcome back, QA Super Ad",
+          "docW": 390,
+          "winW": 390,
+          "badClassCount": 0,
+          "badClass": [],
+          "darkCount": 0,
+          "dark": [],
+          "lowCount": 0,
+          "low": [],
+          "overflowCount": 0,
+          "overflow": []
+        }
+      }
+    ]
+  }
+}

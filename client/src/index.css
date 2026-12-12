@@ -1,0 +1,161 @@
+/* ==========================================================================
+   QueueLess — Light Theme Design System
+   ========================================================================== */
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* --------------------------------------------------------------------------
+   1. THEME TOKENS (kept for any inline var() usage)
+   -------------------------------------------------------------------------- */
+:root {
+  --bg-primary: #f8fafc;
+  --bg-secondary: #f1f5f9;
+  --bg-card: #ffffff;
+  --bg-surface: #ffffff;
+
+  --border-default: #e2e8f0;
+  --border-soft: #cbd5e1;
+
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+
+  --accent-primary: #4f46e5;
+  --accent-secondary: #6366f1;
+  --accent-muted: #a5b4fc;
+
+  --status-success: #10b981;
+  --status-warning: #f59e0b;
+  --status-danger: #ef4444;
+  --status-info: #3b82f6;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+
+  --transition-fast: 150ms ease;
+  --transition-normal: 250ms ease;
+
+  color-scheme: light;
+}
+
+/* --------------------------------------------------------------------------
+   2. BASE
+   -------------------------------------------------------------------------- */
+@layer base {
+  html {
+    font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    font-size: 16px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+  }
+
+  * {
+    border-color: var(--border-default);
+  }
+
+  body {
+    @apply bg-bg-primary text-text-primary antialiased min-h-screen;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+
+  /* Consistent, accessible focus ring */
+  :focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    @apply text-text-primary;
+    letter-spacing: -0.01em;
+  }
+
+  /* Form controls: guarantee a visible 1px border and placeholder color so
+     fields never disappear into a white card. Explicit utilities override. */
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
+  select,
+  textarea {
+    @apply border border-border-default;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--text-muted);
+    opacity: 1;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(100, 116, 139, 0.3);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(100, 116, 139, 0.5);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   3. COMPONENT LAYER
+   -------------------------------------------------------------------------- */
+@layer components {
+  /* Card — the core surface used throughout the app */
+  .ql-card {
+    @apply bg-bg-card border border-border-default rounded-2xl shadow-soft;
+  }
+
+  /* Section heading */
+  .ql-heading {
+    @apply text-text-primary font-bold tracking-tight;
+  }
+
+  /* Muted helper text */
+  .ql-muted {
+    @apply text-text-secondary;
+  }
+
+  /* Primary action button */
+  .ql-btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .ql-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed bg-accent-primary text-white shadow-lg shadow-accent-primary/25 hover:bg-accent-primary/90;
+  }
+  .ql-btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed bg-bg-card text-text-primary border border-border-default hover:bg-bg-secondary;
+  }
+  .ql-btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed text-text-secondary hover:bg-bg-secondary hover:text-text-primary;
+  }
+
+  /* Legacy shadow helper used in a couple of places */
+  .shadow-shadow-lg {
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   4. UTILITIES / MISC
+   -------------------------------------------------------------------------- */
+
+/* Soft ambient page glow used on hero areas */
+.ql-ambient {
+  background-image:
+    radial-gradient(60% 60% at 15% 0%, rgba(79, 70, 229, 0.06), transparent 60%),
+    radial-gradient(50% 50% at 100% 0%, rgba(59, 130, 246, 0.05), transparent 60%);
+}
+
+::selection {
+  color: var(--text-primary);
+  background: rgba(79, 70, 229, 0.18);
+}
