@@ -16,6 +16,7 @@ import {
   Lock,
   Tag,
   FileText,
+  Power,
 } from 'lucide-react';
 import {
   StatusBadge,
@@ -150,6 +151,17 @@ export default function ManageSection({ org: _org }) {
       await loadCounters();
     } catch (err) {
       setError(err?.message || 'Failed to delete counter.');
+    }
+  };
+
+  const handleToggleStatus = async (counter) => {
+    const nextStatus = counter.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+    try {
+      setError('');
+      await orgWorkspaceApi.updateCounterStatus(counter._id, { status: nextStatus });
+      await loadCounters();
+    } catch (err) {
+      setError(err?.message || 'Failed to update counter status.');
     }
   };
 
@@ -457,6 +469,19 @@ export default function ManageSection({ org: _org }) {
                 </span>
 
                 <div className="flex gap-2">
+
+                  <button
+                    onClick={() => handleToggleStatus(counter)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition ${
+                      counter.status === 'ACTIVE'
+                        ? 'bg-amber-500/10 text-amber-700 hover:bg-amber-500/20 border border-amber-500/20'
+                        : 'bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 border border-emerald-500/20'
+                    }`}
+                    title={counter.status === 'ACTIVE' ? 'Set counter inactive' : 'Set counter active'}
+                  >
+                    <Power className="w-3.5 h-3.5" />
+                    {counter.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
+                  </button>
 
                   <button
                     onClick={() => openEditForm(counter)}

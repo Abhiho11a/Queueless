@@ -143,7 +143,7 @@ function QueuePreview() {
                 { token: next, name: 'Next in line', state: 'Ready', color: 'bg-indigo-500' },
                 { token: 'A-107', name: 'You', state: `${waiting} ahead`, color: 'bg-amber-400' },
               ].map((r) => (
-                <div key={r.token} className="flex items-center justify-between text-sm">
+                <div key={`${r.token}-${r.name}`} className="flex items-center justify-between text-sm">
                   <div className="flex items-center gap-2.5">
                     <span className={`w-2 h-2 rounded-full ${r.color}`} />
                     <span className="font-mono font-semibold text-text-primary">{r.token}</span>

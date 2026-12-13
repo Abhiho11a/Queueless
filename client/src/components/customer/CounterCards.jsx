@@ -85,7 +85,7 @@ export default function CounterCards({
                         active ? 'bg-emerald-500' : counter.status === 'PAUSED' ? 'bg-amber-500' : 'bg-slate-400'
                       }`}
                     />
-                    {active ? 'Available' : counter.status === 'PAUSED' ? 'Paused' : 'Unavailable'}
+                    {active ? 'Available' : counter.status === 'PAUSED' ? 'Paused' : 'Closed for now'}
                   </span>
                 </div>
 
@@ -112,7 +112,16 @@ export default function CounterCards({
               </span>
             </div>
 
-            <div className="mt-4 grid grid-cols-3 gap-3">
+            {!active && (
+              <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2">
+                <p className="text-[11px] font-semibold text-amber-800">
+                  {counter.status === 'PAUSED' ? 'This counter is paused for now.' : 'This counter is closed for now.'}
+                </p>
+                <p className="text-[10px] text-amber-700/90 mt-0.5">You can view its details, but booking is unavailable right now.</p>
+              </div>
+            )}
+
+            <div className={`mt-4 grid grid-cols-3 gap-3 ${active ? '' : 'opacity-75'}`}>
               <div className="rounded-xl bg-white/70 border border-border-default/70 px-3 py-2">
                 <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-text-muted mb-1">
                   <Users className="w-3 h-3 text-brand-600" />
@@ -164,8 +173,8 @@ export default function CounterCards({
       })}
 
       {eligibleCounters.length === 0 && (
-        <div className="rounded-2xl border border-border-default bg-bg-secondary/40 p-4 text-center">
-          <p className="text-xs text-text-muted">No active counters are accepting tokens right now.</p>
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-center">
+          <p className="text-xs font-medium text-amber-800">All counters are closed for now. Please check back later.</p>
         </div>
       )}
     </div>

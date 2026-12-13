@@ -71,6 +71,9 @@ export default defineConfig({
       reuseExistingServer: false,
       timeout: 60_000,
       env: {
+        // Override any developer .env values so E2E REST/socket traffic can
+        // only reach the isolated backend (never a deployed environment).
+        VITE_API_URL: BACKEND_URL,
         VITE_API_PROXY_TARGET: BACKEND_URL,
         VITE_SOCKET_URL: BACKEND_URL,
       },

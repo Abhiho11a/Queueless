@@ -67,12 +67,14 @@ export default function MyQueuePage() {
     socket.on('ticket:updated', refresh);
     socket.on('ticket:called', refresh);
     socket.on('queue:state_changed', refresh);
+    socket.on('queue:position_changed', refresh);
 
     return () => {
       if (leaveRoom) leaveRoom(ticketRoom);
       socket.off('ticket:updated', refresh);
       socket.off('ticket:called', refresh);
       socket.off('queue:state_changed', refresh);
+      socket.off('queue:position_changed', refresh);
     };
   }, [socket, data?.entry?._id, joinRoom, leaveRoom, fetchActive]);
 

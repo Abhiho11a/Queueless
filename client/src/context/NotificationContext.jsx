@@ -34,7 +34,9 @@ export const NotificationProvider = ({ children }) => {
 
   // ─── Fetch from REST API ──────────────────────────────────────────────────
   const loadNotifications = useCallback(async () => {
-    if (!user) return;
+    // First-login accounts are gated behind the mandatory password change, so
+    // requesting protected resources would only produce a 403.
+    if (!user || user.mustChangePassword) return;
     setIsLoading(true);
     try {
       const result = await fetchNotifications({ page: 1, limit: 30 });
@@ -97,7 +99,7 @@ export const NotificationProvider = ({ children }) => {
 
   // ─── Load on mount / user change ────────────────────────────────────────
   useEffect(() => {
-    if (user) loadNotifications();
+    if (user && !user.mustChangePassword) loadNotifications();
     else {
       setNotifications([]);
       setUnreadCount(0);

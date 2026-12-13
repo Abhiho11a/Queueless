@@ -130,3 +130,12 @@ After deployment, verify `/api/health/ready` returns HTTP 200, sign in with exis
 - **QR/invitation links point to localhost:** set `CLIENT_URL` to the deployed Netlify origin and redeploy Render. QR destinations and invitation URLs use this configured frontend URL.
 
 No hosted deployment or Atlas connection has been performed by this repository change. Hosting account values, Atlas network access, production login credentials, and production smoke tests remain deployment-time checks.
+
+## J. Known dependency advisory (pre-deployment)
+
+As of this audit, `npm audit --omit=dev` reports critical advisories in the MongoDB Node.js driver (`mongodb@6.20.0`) pulled in by `mongoose@8.24.13`. The proposed automated fix is `mongoose@9`, a breaking major upgrade; do not run `npm audit fix --force` without a dedicated migration and full regression run. Until that migration is completed and verified:
+
+- Treat the backend as staging-ready, not production-cleared.
+- Keep Atlas network access restricted to the Render egress addresses.
+- Prefer a non-SRV Atlas connection string where operationally feasible (it removes the SRV-redirect exposure, but not every driver advisory).
+- Re-run `npm audit --omit=dev`, the 448-test backend suite, and the 24-journey Playwright suite after the upgrade.

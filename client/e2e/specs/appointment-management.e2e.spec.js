@@ -13,6 +13,23 @@ async function login(page, email) {
   ]);
 }
 
+/** Clear any leftover active token from an interrupted earlier run. */
+async function cancelLeftoverTicket(page) {
+  await page.goto(`${APP}/customer/my-queue`);
+  const leaveBtn = page.getByRole('button', { name: /Leave Queue|Clear ticket/i });
+  const doneBtn = page.getByRole('button', { name: /I'm done/i });
+  const noActive = page.getByText('No Active Token');
+  await expect(leaveBtn.or(doneBtn).or(noActive)).toBeVisible({ timeout: 20_000 });
+  if (await leaveBtn.isVisible().catch(() => false)) {
+    page.once('dialog', (d) => d.accept());
+    await leaveBtn.click();
+    await expect(noActive).toBeVisible({ timeout: 15_000 });
+  } else if (await doneBtn.isVisible().catch(() => false)) {
+    await doneBtn.click();
+    await expect(noActive).toBeVisible({ timeout: 15_000 });
+  }
+}
+
 async function openBookingForm(page) {
   await page.goto(`${APP}/org/acme-services/services`);
   const serviceCard = page.locator('.group').filter({
@@ -60,6 +77,7 @@ test('Staff confirms and checks in a customer appointment through the existing q
   const staffPage = await staffContext.newPage();
   try {
     await login(page, 'customer8@queueless.com');
+    await cancelLeftoverTicket(page);
     await openBookingForm(page);
     await bookFromForm(page, { name: 'Customer Eight', date: getUtcDate() });
 

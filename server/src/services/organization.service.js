@@ -167,8 +167,9 @@ const getOrganizationBySlug = async (slug) => {
     })
   );
 
-  // Fetch counters belonging to this organization (public: only ACTIVE counters)
-  const counters = await Counter.find({ organizationId: org._id, status: 'ACTIVE' })
+  // Fetch counters belonging to this organization (include inactive so customers
+  // can see availability status; inactive counters are shown as unavailable).
+  const counters = await Counter.find({ organizationId: org._id })
     .populate('currentStaffId', 'name email')
     .sort({ name: 1 })
     .lean();

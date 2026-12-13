@@ -1,5 +1,6 @@
 const { getIO } = require('../config/socket');
 const { createAndEmitNotification } = require('../services/notification.service');
+const { QueueEntry } = require('../models/QueueEntry');
 
 /**
  * Socket.IO Real-Time Event Dispatcher
@@ -129,19 +130,42 @@ const toPublicQueueState = (payload = {}) => {
 };
 
 
-const emitQueueStateChanged = (serviceId, payload) => {
+const emitQueueStateChanged = async (serviceId, payload) => {
   try {
     const io = getIO();
-    const serviceRoom = `service:${serviceId}`;
-    const viewersRoom = `service:${serviceId}:viewers`;
+    // In the counter-first architecture callers pass a counter id when no
+    // service exists, so the same aggregate event must also reach the
+    // counter room that assigned staff subscribe to.
+    const roomId = idString(serviceId);
+    const serviceRoom = `service:${roomId}`;
+    const viewersRoom = `service:${roomId}:viewers`;
+    const counterRoom = `counter:${roomId}`;
     const eventData = {
-      serviceId: idString(serviceId),
+      serviceId: roomId,
       ...toPublicQueueState(payload),
       timestamp: new Date().toISOString(),
     };
     io.to(serviceRoom).emit('queue:state_changed', eventData);
     io.to(viewersRoom).emit('queue:state_changed', eventData);
-    console.log(`[Socket Broadcast] Emitted queue:state_changed to rooms: ${serviceRoom}, ${viewersRoom}`);
+    io.to(counterRoom).emit('queue:state_changed', eventData);
+
+    // Notify every waiting ticket individually so logged-in customers refresh
+    // their position in real time (the aggregate rooms above are staff/public).
+    // Guests without an account still receive ticket:called/ticket:updated and
+    // keep the existing silent polling fallback.
+    if (roomId) {
+      const waitingEntries = await QueueEntry.find({
+        status: 'WAITING',
+        $or: [{ counterId: roomId }, { serviceId: roomId }],
+      }).select('_id').lean();
+      for (const waiting of waitingEntries) {
+        io.to(`ticket:${waiting._id}`).emit('queue:position_changed', {
+          timestamp: eventData.timestamp,
+        });
+      }
+    }
+
+    console.log(`[Socket Broadcast] Emitted queue:state_changed to rooms: ${serviceRoom}, ${viewersRoom}, ${counterRoom}`);
   } catch (err) {
     console.warn('[Socket] Failed to emit queue:state_changed:', err.message);
   }
@@ -177,13 +201,19 @@ const emitTokenCalled = async (serviceId, entryPayload, counterPayload) => {
 
     // 1. Broadcast to service room (staff displays, public boards):
     //    public DTO only — never customer PII to anonymous viewers (BUG-03).
-    const serviceRoom = `service:${serviceId}`;
-    io.to(serviceRoom).emit('queue:token_called', {
-      serviceId: idString(serviceId),
+    // Counter-first flows pass a counter id, so mirror the public event into
+    // the counter room joined by assigned staff.
+    const roomId = idString(serviceId);
+    const serviceRoom = `service:${roomId}`;
+    const counterRoom = `counter:${roomId}`;
+    const calledPayload = {
+      serviceId: roomId,
       entry: toPublicQueueEntry(entryPayload),
       counter: toPublicCounter(counterPayload),
       timestamp: new Date().toISOString(),
-    });
+    };
+    io.to(serviceRoom).emit('queue:token_called', calledPayload);
+    io.to(counterRoom).emit('queue:token_called', calledPayload);
 
     // 2. Broadcast directly to customer ticket private room
     if (entryPayload && entryPayload._id) {
@@ -231,14 +261,22 @@ const emitTicketUpdated = async (entryId, entryPayload) => {
       timestamp: new Date().toISOString(),
     });
 
-    if (entryPayload && entryPayload.serviceId) {
-      const serviceId = idString(entryPayload.serviceId);
-      const serviceRoom = `service:${serviceId}`;
-      io.to(serviceRoom).emit('queue:ticket_updated', {
+    // Public ticket updates follow the entry's service when present, otherwise
+    // its counter (counter-first architecture). Mirror into the counter room
+    // so assigned staff receive live updates without polling.
+    const publicRoomId = idString(
+      entryPayload?.serviceId ||
+      entryPayload?.counterId ||
+      entryPayload?.assignedCounterId
+    );
+    if (publicRoomId) {
+      const ticketUpdatePayload = {
         entryId,
         entry: toPublicQueueEntry(entryPayload),
         timestamp: new Date().toISOString(),
-      });
+      };
+      io.to(`service:${publicRoomId}`).emit('queue:ticket_updated', ticketUpdatePayload);
+      io.to(`counter:${publicRoomId}`).emit('queue:ticket_updated', ticketUpdatePayload);
     }
 
     // Persist notifications for terminal status changes

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { orgWorkspaceApi } from '../../api/orgWorkspace.api';
+import { assignmentApi } from '../../api/assignment.api';
 import { Users, Mail, GitBranch, Plus, Loader2, RotateCcw, Ban } from 'lucide-react';
 import { StatusBadge, LoadingState, ErrorState, EmptyState } from './OrgWorkspaceUi';
 
@@ -249,17 +250,19 @@ function InvitationsTab({ role }) {
 }
 
 function AssignmentsTab() {
-  const [members, setMembers] = useState(null);
+  const [assignments, setAssignments] = useState(null);
+  const [busyId, setBusyId] = useState(null);
   const [error, setError] = useState(null);
+  const [message, setMessage] = useState(null);
 
   const load = useCallback(async () => {
     try {
-      const res = await orgWorkspaceApi.listMembers();
+      const res = await assignmentApi.list();
       const data = res?.data || [];
       setError(null);
-      setMembers(Array.isArray(data) ? data : data.members || []);
+      setAssignments(Array.isArray(data) ? data : data.assignments || []);
     } catch (err) {
-      setError(err?.message || 'Failed to load members.');
+      setError(err?.message || 'Failed to load staff assignments.');
     }
   }, []);
 
@@ -267,31 +270,64 @@ function AssignmentsTab() {
     load();
   }, [load]);
 
+  const toggle = async (assignment) => {
+    const next = assignment.status === 'ACTIVE' ? 'deactivate' : 'reactivate';
+    try {
+      setBusyId(assignment._id);
+      setError(null);
+      setMessage(null);
+      await assignmentApi[next](assignment._id);
+      setMessage(`Staff assignment ${next === 'deactivate' ? 'deactivated' : 'reactivated'}.`);
+      await load();
+    } catch (err) {
+      setError(err?.message || 'Failed to update staff assignment.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   return (
     <section>
-      <h2 className="text-base font-bold text-text-primary mb-1">Branch Assignments</h2>
+      <h2 className="text-base font-bold text-text-primary mb-1">Staff assignments</h2>
       <p className="text-xs text-text-muted mb-4">
-        Assignment management is enforced server-side. Below is the summary of each member's branch scope.
+        Assignment management is enforced server-side. Each staff member is limited to the branches and counters listed here.
       </p>
+      {message && <p className="text-xs text-status-success mb-3">{message}</p>}
       {error && <ErrorState message={error} onRetry={load} />}
-      {members === null ? (
+      {assignments === null ? (
         <LoadingState rows={4} />
-      ) : members.length === 0 ? (
-        <EmptyState message="No members." />
+      ) : assignments.length === 0 ? (
+        <EmptyState message="No staff assignments." />
       ) : (
         <div className="bg-bg-card/60 border border-border-default rounded-2xl divide-y divide-border-border-default">
-          {members.map((m) => (
-            <div key={m._id} className="px-5 py-4 flex items-center justify-between">
-              <div>
-                <p className="font-semibold text-text-primary">{m.name || m.userId?.name || 'Member'}</p>
-                <p className="text-xs text-text-muted">{m.email || m.userId?.email}</p>
+          {assignments.map((a) => {
+            const active = a.status === 'ACTIVE';
+            return (
+              <div key={a._id} className="px-5 py-4 flex items-center justify-between gap-4">
+                <div>
+                  <p className="font-semibold text-text-primary">
+                    {a.branchId?.name || 'Branch'}{a.branchId?.code ? ` (${a.branchId.code})` : ''}
+                  </p>
+                  <p className="text-xs text-text-muted">
+                    {a.membershipId?.role || 'STAFF'} · {a.counterIds?.length || 0} counter(s)
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className={`text-[10px] px-2 py-0.5 rounded-full border font-semibold ${active ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-50 text-slate-600 border-slate-200'}`}>
+                    {a.status}
+                  </span>
+                  <button
+                    onClick={() => toggle(a)}
+                    disabled={busyId === a._id}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition disabled:opacity-40 ${active ? 'text-danger border-danger/30 hover:bg-danger/5' : 'text-status-success border-status-success/30 hover:bg-status-success/5'}`}
+                  >
+                    {busyId === a._id ? <Loader2 className="w-3 h-3 animate-spin" /> : active ? <Ban className="w-3 h-3" /> : <RotateCcw className="w-3 h-3" />}
+                    {active ? 'Deactivate' : 'Reactivate'}
+                  </button>
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                <StatusBadge status={m.role} />
-                <StatusBadge status={(m.branchIds?.length || 0) > 0 ? 'SELECTED_BRANCHES' : 'ORG_WIDE'} />
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </section>

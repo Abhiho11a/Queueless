@@ -14,6 +14,23 @@ async function login(page, email, password = PASSWORD) {
   await page.click('button[type="submit"]:has-text("Sign In")');
 }
 
+/** Clear any leftover active token from an interrupted earlier run. */
+async function cancelLeftoverTicket(page) {
+  await page.goto(`${APP}/customer/my-queue`);
+  const leaveBtn = page.getByRole('button', { name: /Leave Queue|Clear ticket/i });
+  const doneBtn = page.getByRole('button', { name: /I'm done/i });
+  const noActive = page.getByText('No Active Token');
+  await expect(leaveBtn.or(doneBtn).or(noActive)).toBeVisible({ timeout: 20_000 });
+  if (await leaveBtn.isVisible().catch(() => false)) {
+    page.once('dialog', (d) => d.accept());
+    await leaveBtn.click();
+    await expect(noActive).toBeVisible({ timeout: 15_000 });
+  } else if (await doneBtn.isVisible().catch(() => false)) {
+    await doneBtn.click();
+    await expect(noActive).toBeVisible({ timeout: 15_000 });
+  }
+}
+
 test.describe('Phase 2.7 authenticated browser journeys', () => {
   test('Super Admin: login, open platform workspace, view organizations', async ({ page }) => {
     await login(page, 'root@queueless.com');
@@ -26,7 +43,7 @@ test.describe('Phase 2.7 authenticated browser journeys', () => {
     const logoutResponsePromise = page.waitForResponse((response) =>
       response.url().includes('/api/auth/logout')
     );
-    await page.getByRole('button', { name: /Logout/i }).click();
+    await page.getByRole('button', { name: /^(Log ?out|Sign out)$/i }).click();
     const logoutResponse = await logoutResponsePromise;
     expect(logoutResponse.ok()).toBeTruthy();
     await expect(page).toHaveURL(/\/login/);
@@ -84,6 +101,7 @@ test.describe('Phase 2.7 authenticated browser journeys', () => {
     await expect(page.getByText('Acme Services').first()).toBeVisible({ timeout: 15000 });
 
     // Open a service and obtain a token through the real customer flow.
+    await cancelLeftoverTicket(page);
     await page.goto(`${APP}/org/acme-services/services`);
     const serviceCard = page
       .locator('.group')

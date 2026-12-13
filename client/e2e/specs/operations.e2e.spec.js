@@ -13,8 +13,26 @@ async function login(page, email, password = PASSWORD) {
   ]);
 }
 
+/** Force-cancel any leftover ACTIVE ticket for the logged-in customer. */
+async function cancelLeftoverTicket(page) {
+  await page.goto(`${APP}/customer/my-queue`);
+  const leaveBtn = page.getByRole('button', { name: /Leave Queue|Clear ticket/i });
+  const doneBtn = page.getByRole('button', { name: /I'm done/i });
+  const noActive = page.getByText('No Active Token');
+  await expect(leaveBtn.or(doneBtn).or(noActive)).toBeVisible({ timeout: 20000 });
+  if (await leaveBtn.isVisible().catch(() => false)) {
+    page.once('dialog', (d) => d.accept());
+    await leaveBtn.click();
+    await expect(noActive).toBeVisible({ timeout: 15000 });
+  } else if (await doneBtn.isVisible().catch(() => false)) {
+    await doneBtn.click();
+    await expect(noActive).toBeVisible({ timeout: 15000 });
+  }
+}
+
 /** Real customer join via the UI. Returns the issued token number. */
 async function joinAcmeQueue(page) {
+  await cancelLeftoverTicket(page);
   await page.goto(`${APP}/org/acme-services/services`);
   await expect(page.getByText('General Service').first()).toBeVisible({ timeout: 15000 });
   // Target the "General Service" card by its NAME heading (exact). The owner
@@ -54,17 +72,16 @@ test('Organization Owner: create a service desk and a counter desk', async ({ pa
   await expect(page.getByText('Service created successfully!')).toBeVisible({ timeout: 15000 });
   await expect(page.getByText(svcName).first()).toBeVisible({ timeout: 15000 });
 
-  // Create a counter attached to the General department and the new service.
+  // Create a counter through the current counter management form.
   await page.goto(`${APP}/admin/counters`);
-  await expect(page.getByText('Counter Desks & Staff Routing')).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('heading', { name: /Counters/i }).first()).toBeVisible({ timeout: 15000 });
   const counterName = `E2E Counter ${Date.now()}`;
-  await page.fill('input[placeholder="e.g. Counter 1 / Desk A"]', counterName);
-  // The service checkboxes are visually hidden (class="hidden"), so a locator
-  // .check() would throw "Element is not visible". Click the wrapping visible
-  // <label> instead, which toggles the hidden checkbox and enables Register.
-  await page.locator('form label', { has: page.locator('input[type="checkbox"]') }).first().click();
-  await page.click('button:has-text("Register Counter Desk")');
-  await expect(page.getByText('Operational counter registered successfully!')).toBeVisible({ timeout: 15000 });
+  await page.fill('input[placeholder="e.g. Counter 1, Teller Desk"]', counterName);
+  await page.fill('input[placeholder="e.g. Cash Services, Support"]', 'General');
+  await page.fill('input[placeholder="admin@organization.com"]', `counter-${Date.now()}@acme.test`);
+  await page.locator('input[type="password"]').fill(PASSWORD);
+  await page.getByRole('button', { name: /Create Counter/i }).click();
+  await expect(page.getByText('Counter created successfully!')).toBeVisible({ timeout: 15000 });
   await expect(page.getByText(counterName).first()).toBeVisible({ timeout: 15000 });
 });
 
@@ -93,8 +110,9 @@ test('Branch Manager: deactivate and reactivate a staff assignment', async ({ pa
   await page.goto(`${APP}/branch-workspace`);
   await expect(page).not.toHaveURL(/\/unauthorized/);
 
-  // Open the Team tab.
+  // Open the Team tab, then the branch-assignment workbench.
   await page.getByRole('button', { name: /Team/i }).click();
+  await page.getByRole('button', { name: /Branch Assignments/i }).click();
   await expect(page.getByText('Staff assignments').first()).toBeVisible({ timeout: 15000 });
 
   const deactivateBtn = page.getByRole('button', { name: 'Deactivate' }).first();

@@ -2,12 +2,14 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { Ticket, Loader2, CheckCircle2, XCircle, Clock, Building2, Users, RefreshCw, AlertCircle } from 'lucide-react';
 import { queueApi } from '../../api/queue.api';
+import { useAuth } from '../../context/AuthContext';
+import { useSocket } from '../../context/SocketContext';
 
 const STATUS_META = {
-  WAITING: { label: 'Waiting in queue', tone: 'text-amber-700 bg-amber-50 border-amber-200' },
-  CALLED: { label: 'You are called', tone: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
-  IN_SERVICE: { label: 'Now being served', tone: 'text-brand-700 bg-brand-50 border-brand-200' },
-  COMPLETED: { label: 'Completed', tone: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
+  WAITING: { label: 'Waiting in Virtual Queue', tone: 'text-amber-700 bg-amber-50 border-amber-200' },
+  CALLED: { label: 'Proceed to Counter Now!', tone: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
+  IN_SERVICE: { label: 'Currently Being Served', tone: 'text-brand-700 bg-brand-50 border-brand-200' },
+  COMPLETED: { label: 'Service Complete', tone: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
   SKIPPED: { label: 'Skipped', tone: 'text-rose-700 bg-rose-50 border-rose-200' },
   NO_SHOW: { label: 'No show', tone: 'text-rose-700 bg-rose-50 border-rose-200' },
   CANCELLED: { label: 'Cancelled', tone: 'text-rose-700 bg-rose-50 border-rose-200' },
@@ -15,6 +17,8 @@ const STATUS_META = {
 
 export default function LiveTicketPage() {
   const { entryId } = useParams();
+  const { token } = useAuth();
+  const { socket, isConnected, joinRoom, leaveRoom } = useSocket();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -40,6 +44,26 @@ export default function LiveTicketPage() {
     const t = setInterval(() => load(true), 15000);
     return () => clearInterval(t);
   }, [load]);
+
+  // Live updates for authenticated customers: join the private ticket room and
+  // refresh silently (guests keep the polling fallback; room joins require auth).
+  useEffect(() => {
+    if (!socket || !isConnected || !token || !entryId) return undefined;
+    const ticketRoom = `ticket:${entryId}`;
+    joinRoom(ticketRoom);
+
+    const refresh = () => load(true);
+    socket.on('ticket:updated', refresh);
+    socket.on('ticket:called', refresh);
+    socket.on('queue:position_changed', refresh);
+
+    return () => {
+      leaveRoom(ticketRoom);
+      socket.off('ticket:updated', refresh);
+      socket.off('ticket:called', refresh);
+      socket.off('queue:position_changed', refresh);
+    };
+  }, [socket, isConnected, token, entryId, joinRoom, leaveRoom, load]);
 
   const handleCancel = async () => {
     try {
@@ -84,7 +108,7 @@ export default function LiveTicketPage() {
       <div className="min-h-screen bg-bg-primary flex items-center justify-center p-6">
         <div className="bg-white border border-border-default rounded-2xl p-8 text-center max-w-md w-full">
           <AlertCircle className="w-10 h-10 text-rose-500 mx-auto mb-3" />
-          <h2 className="text-lg font-bold text-text-primary mb-1">Couldn't load ticket</h2>
+          <h2 className="text-lg font-bold text-text-primary mb-1">Ticket Not Found</h2>
           <p className="text-sm text-text-muted mb-5">{error}</p>
           <button onClick={() => load(false)} className="px-4 py-2 rounded-xl bg-brand-600 text-white text-sm font-semibold">Try again</button>
         </div>

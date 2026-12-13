@@ -27,12 +27,19 @@ async function changeInitialPassword(page, email, initialPassword, newPassword) 
 /** Force-cancel any leftover ACTIVE ticket for the logged-in customer. */
 async function cancelLeftoverTicket(page) {
   await page.goto(`${APP}/customer/my-queue`);
-  await page.waitForLoadState('domcontentloaded');
-  const leaveBtn = page.getByRole('button', { name: /Leave Queue/i });
+  const leaveBtn = page.getByRole('button', { name: /Leave Queue|Clear ticket/i });
+  const doneBtn = page.getByRole('button', { name: /I'm done/i });
+  const noActive = page.getByText('No Active Token');
+  // Wait until the queue state resolves so the cancel is deterministic rather
+  // than racing the initial fetch.
+  await expect(leaveBtn.or(doneBtn).or(noActive)).toBeVisible({ timeout: 20000 });
   if (await leaveBtn.isVisible().catch(() => false)) {
     page.once('dialog', (d) => d.accept());
     await leaveBtn.click();
-    await expect(page.getByText('No Active Token')).toBeVisible({ timeout: 15000 });
+    await expect(noActive).toBeVisible({ timeout: 15000 });
+  } else if (await doneBtn.isVisible().catch(() => false)) {
+    await doneBtn.click();
+    await expect(noActive).toBeVisible({ timeout: 15000 });
   }
 }
 
@@ -130,64 +137,55 @@ test('Provisioned organization owners share the workspace route with isolated or
     await expect(page.getByText(organization.name).first()).toBeVisible({ timeout: 15000 });
   }
 
-  await page.getByRole('button', { name: /^Logout$/i }).click();
+  await page.getByRole('button', { name: /^(Log ?out|Sign out)$/i }).click();
   await expect(page).toHaveURL(/\/login/);
 
   await changeInitialPassword(page, organizations[0].email, initialPassword, 'TenantAChanged456');
-  await expect(page.getByRole('heading', { name: organizations[0].name, exact: true })).toBeVisible({ timeout: 15000 });
-  await expect(page.getByRole('heading', { name: organizations[1].name, exact: true })).toHaveCount(0);
+  await expect(page.getByText(organizations[0].name).first()).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText(organizations[1].name)).toHaveCount(0);
 
+  // Tenant A: create its own branch through the current organization settings.
   const tenantABranch = `Tenant A Branch ${suffix}`;
-  await page.getByRole('button', { name: /Manage/i }).click();
-  await page.getByRole('button', { name: /Branches/i }).click();
-  await page.getByRole('button', { name: /Add branch/i }).click();
-  await page.locator('input[placeholder="Branch name (e.g. North Campus)"]').fill(tenantABranch);
-  await page.locator('input[placeholder="Code (e.g. NORTH)"]').fill(`TA${suffix % 100000}`);
-  await page.getByRole('button', { name: /^Create$/i }).click();
+  const tenantABranchCode = `TA${suffix % 100000}`;
+  await page.goto(`${APP}/admin/settings`);
+  await page.getByPlaceholder('Branch Name (e.g. North Campus)').fill(tenantABranch);
+  await page.getByPlaceholder('Code (e.g. NORTH)').fill(tenantABranchCode);
+  await page.getByRole('button', { name: /Add Branch/i }).click();
   await expect(page.getByText(tenantABranch, { exact: true })).toBeVisible({ timeout: 15000 });
 
-  const tenantABranchCode = `TA${suffix % 100000}`;
-  await page.getByRole('button', { name: /Departments/i }).click();
-  await page.getByRole('button', { name: /Add department/i }).click();
-  const departmentForm = page.locator('form').last();
-  await departmentForm.locator('select').selectOption({ label: `${tenantABranch} (${tenantABranchCode})` });
-  await departmentForm.locator('input[placeholder="Department name"]').fill('d1');
-  await departmentForm.locator('input[placeholder="Code (e.g. FRONT)"]').fill('NORTH');
-  await departmentForm.locator('button[type="submit"]').click();
+  // Tenant A: create a department through the current service desk page.
+  await page.goto(`${APP}/admin/services`);
+  await expect(page.getByText('Departments & Service Desks')).toBeVisible({ timeout: 15000 });
+  const deptNameInput = page.locator('input[placeholder="e.g. Outpatient Dept / General Billing"]');
+  const deptCodeInput = page.locator('input[placeholder="e.g. OPD / BILL"]');
+  await deptNameInput.fill('d1');
+  await deptCodeInput.fill('NORTH');
+  await page.getByRole('button', { name: /Create Department/i }).click();
+  await expect(page.getByText('Department created successfully!')).toBeVisible({ timeout: 15000 });
   await expect(page.getByText('d1', { exact: true })).toBeVisible({ timeout: 15000 });
 
   await page.reload();
-  await page.getByRole('button', { name: /Manage/i }).click();
-  await page.getByRole('button', { name: /Departments/i }).click();
   await expect(page.getByText('d1', { exact: true })).toBeVisible({ timeout: 15000 });
 
-  await page.getByRole('button', { name: /Add department/i }).click();
-  const duplicateDepartmentForm = page.locator('form').last();
-  await duplicateDepartmentForm.locator('select').selectOption({ label: `${tenantABranch} (${tenantABranchCode})` });
-  await duplicateDepartmentForm.locator('input[placeholder="Department name"]').fill('Duplicate Department');
-  await duplicateDepartmentForm.locator('input[placeholder="Code (e.g. FRONT)"]').fill('NORTH');
+  // Duplicate department code in the same branch is rejected.
+  await deptNameInput.fill('Duplicate Department');
+  await deptCodeInput.fill('NORTH');
   test.info().annotations.push({
     type: 'expected-http-status',
     description: 'POST /api/hierarchy/departments 409',
   });
-  await duplicateDepartmentForm.locator('button[type="submit"]').click();
+  await page.getByRole('button', { name: /Create Department/i }).click();
   await expect(page.getByText("Department code 'NORTH' already exists in this branch")).toBeVisible();
-  await duplicateDepartmentForm.getByRole('button', { name: /Cancel/i }).click();
 
-  test.info().annotations.push({
-    type: 'expected-http-status',
-    description: 'GET /api/me/memberships 401',
-  });
-  await page.getByRole('button', { name: /^Logout$/i }).click();
+  await page.getByRole('button', { name: /^(Log ?out|Sign out)$/i }).click();
   await expect(page).toHaveURL(/\/login/);
 
   await changeInitialPassword(page, organizations[1].email, initialPassword, 'TenantBChanged456');
-  await expect(page.getByRole('heading', { name: organizations[1].name, exact: true })).toBeVisible({ timeout: 15000 });
-  await expect(page.getByRole('heading', { name: organizations[0].name, exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: /Manage/i }).click();
-  await page.getByRole('button', { name: /Branches/i }).click();
+  await expect(page.getByText(organizations[1].name).first()).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText(organizations[0].name)).toHaveCount(0);
+  await page.goto(`${APP}/admin/settings`);
   await expect(page.getByText(tenantABranch, { exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: /Departments/i }).click();
+  await page.goto(`${APP}/admin/services`);
   await expect(page.getByText('d1', { exact: true })).toHaveCount(0);
 });
 
@@ -198,25 +196,21 @@ test('Organization Owner: update org profile and create a branch', async ({ page
   await login(page, 'owner@acme.test');
   await expect(page).toHaveURL(/\/workspace/);
 
-  // Open the membership-gated org workspace (Manage section).
-  await page.goto(`${APP}/workspace`);
-  await page.getByRole('button', { name: /Manage/i }).click();
-  await expect(page.getByRole('button', { name: /Organization Profile/i })).toBeVisible({ timeout: 15000 });
+  // Open the organization settings surface (profile + branches).
+  await page.goto(`${APP}/admin/settings`);
+  await expect(page.getByText('General Profile & Rules')).toBeVisible({ timeout: 15000 });
 
-  // Profile tab: rename the organization.
-  await page.getByRole('button', { name: /Organization Profile/i }).click();
+  // Profile: rename the organization.
   const nameInput = page.locator('input[type="text"]').first();
   await nameInput.fill('Acme Services (E2E)');
-  await page.click('button[type="submit"]:has-text("Save")');
-  await expect(page.getByText('Organization profile updated.')).toBeVisible({ timeout: 15000 });
+  await page.getByRole('button', { name: /Save Profile Settings/i }).click();
+  await expect(page.getByText('Organization settings saved successfully!')).toBeVisible({ timeout: 15000 });
 
-  // Branches tab: create a branch with a unique code.
-  await page.getByRole('button', { name: /Branches/i }).click();
-  await page.getByRole('button', { name: /Add branch/i }).click();
+  // Branches: create a branch with a unique code.
   const branchName = `E2E Branch ${Date.now()}`;
-  await page.fill('input[placeholder="Branch name (e.g. North Campus)"]', branchName);
-  await page.fill('input[placeholder="Code (e.g. NORTH)"]', `E2E${Date.now() % 100000}`);
-  await page.click('button[type="submit"]:has-text("Create")');
+  await page.getByPlaceholder('Branch Name (e.g. North Campus)').fill(branchName);
+  await page.getByPlaceholder('Code (e.g. NORTH)').fill(`E2E${Date.now() % 100000}`);
+  await page.getByRole('button', { name: /Add Branch/i }).click();
   await expect(page.getByText(branchName).first()).toBeVisible({ timeout: 15000 });
 });
 

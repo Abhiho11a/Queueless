@@ -161,6 +161,21 @@ function monitorAuxiliaryPage(page) {
 }
 
 async function joinQueue(page) {
+  // Clear any leftover active token from an interrupted earlier run.
+  await page.goto(`${APP}/customer/my-queue`);
+  const leaveBtn = page.getByRole('button', { name: /Leave Queue|Clear ticket/i });
+  const doneBtn = page.getByRole('button', { name: /I'm done/i });
+  const noActive = page.getByText('No Active Token');
+  await expect(leaveBtn.or(doneBtn).or(noActive)).toBeVisible({ timeout: 20_000 });
+  if (await leaveBtn.isVisible().catch(() => false)) {
+    page.once('dialog', (d) => d.accept());
+    await leaveBtn.click();
+    await expect(noActive).toBeVisible({ timeout: 15_000 });
+  } else if (await doneBtn.isVisible().catch(() => false)) {
+    await doneBtn.click();
+    await expect(noActive).toBeVisible({ timeout: 15_000 });
+  }
+
   await page.goto(`${APP}/org/acme-services/services`);
   await expect(page.getByText('General Service').first()).toBeVisible({ timeout: 15_000 });
   const serviceCard = page

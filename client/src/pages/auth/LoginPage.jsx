@@ -8,12 +8,13 @@ export default function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
 
-  const [form, setForm] = useState({ email: '', password: '', role: 'CUSTOMER' });
+  const [form, setForm] = useState({ email: '', password: '', role: '' });
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
 
   const LOGIN_ROLES = [
+    { value: '', label: 'Detect automatically' },
     { value: 'CUSTOMER', label: 'Customer' },
     { value: 'ORGANIZATION_ADMIN', label: 'Organization Admin' },
     { value: 'STAFF', label: 'Organization Staff' },
