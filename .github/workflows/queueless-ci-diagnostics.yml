@@ -164,6 +164,13 @@ jobs:
           npx playwright install chromium --with-deps
           npx playwright test -c e2e/playwright.config.js specs/landing-page.e2e.spec.js --project=chromium --reporter=line
 
+      - name: Print diagnostic logs
+        if: always()
+        run: |
+          for f in /tmp/ql_diag_*.log /tmp/ql_e2e_server.log /tmp/ql_health.json /tmp/ql_mongo.log; do
+            if [ -f "$f" ]; then echo "========== $f =========="; tail -n 300 "$f"; echo; fi
+          done
+
       - name: Upload diagnostic evidence
         uses: actions/upload-artifact@v4
         if: always()
