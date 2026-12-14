@@ -2,6 +2,14 @@ name: QueueLess CI Diagnostics
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - ci/diagnostics
+    paths:
+      - '.github/workflows/queueless-ci-diagnostics.yml'
+      - 'server/scripts/ci-db-smoke.cjs'
+      - 'server/scripts/e2e-server.cjs'
+      - 'server/tests/db-helper.js'
 
 env:
   NODE_VERSION: '22.x'
