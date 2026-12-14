@@ -138,7 +138,8 @@ test('GET /api/analytics/overview - returns organization queue analytics', async
     .get('/api/analytics/overview')
     .set('Authorization', `Bearer ${adminToken}`);
 
-  assert.equal(res.status, 200);
+  console.log('DIAG analytics/overview status=', res.status, 'body=', JSON.stringify(res.body));
+  assert.equal(res.status, 200, `expected 200 got ${res.status}: ${JSON.stringify(res.body)}`);
   assert.equal(res.body.success, true);
   assert.ok(res.body.data.summary);
   assert.equal(res.body.data.summary.totalIssued, 2);
@@ -154,7 +155,8 @@ test('GET /api/qr/service/:serviceId - generates QR code data URL', async () => 
     .get(`/api/qr/service/${service._id}`)
     .set('Authorization', `Bearer ${adminToken}`);
 
-  assert.equal(res.status, 200);
+  console.log('DIAG qr/service status=', res.status, 'body=', JSON.stringify(res.body));
+  assert.equal(res.status, 200, `expected 200 got ${res.status}: ${JSON.stringify(res.body)}`);
   assert.equal(res.body.success, true);
   assert.ok(res.body.data.qrDataUrl.startsWith('data:image/png;base64,'));
   assert.ok(res.body.data.targetUrl.includes(service._id.toString()));
@@ -166,7 +168,8 @@ test('GET /api/qr/branch/:branchId - generates Branch QR code data URL', async (
     .get(`/api/qr/branch/${branch._id}`)
     .set('Authorization', `Bearer ${adminToken}`);
 
-  assert.equal(res.status, 200);
+  console.log('DIAG qr/branch status=', res.status, 'body=', JSON.stringify(res.body));
+  assert.equal(res.status, 200, `expected 200 got ${res.status}: ${JSON.stringify(res.body)}`);
   assert.equal(res.body.success, true);
   assert.ok(res.body.data.qrDataUrl.startsWith('data:image/png;base64,'));
   assert.ok(res.body.data.targetUrl.includes(branch._id.toString()));
