@@ -16,7 +16,6 @@ process.env.MEMBERSHIP_AUTH_MODE = 'ENFORCED';
 process.env.INVITATION_PREVIEW_ENABLED = 'false';
 
 const http = require('http');
-const { MongoMemoryServer } = require('mongodb-memory-server');
 const mongoose = require('mongoose');
 
 const app = require('../src/app');
@@ -46,7 +45,9 @@ let shutdownRequested = false;
 let shutdownPromise = null;
 
 async function seed(dbUri) {
-  await mongoose.connect(dbUri, { serverSelectionTimeoutMS: 20000 });
+  if (mongoose.connection.readyState !== 1) {
+    await mongoose.connect(dbUri, { serverSelectionTimeoutMS: 20000 });
+  }
 
   // ── Organization A: Metro Tech Store (legacy demo) ─────────────────────────
   let orgA = await Organization.findOne({ slug: 'metro-tech-store' });
@@ -220,18 +221,12 @@ async function main() {
   let startupError = null;
 
   try {
-    // Support TEST_MONGODB_URI for environments where MongoMemoryServer cannot
-    // launch (e.g. Windows Application Control blocking mongod.exe). Defaults
-    // to MongoMemoryServer (isolated in-memory database).
-    let dbUri;
-    let stopTestDb;
-    if (process.env.TEST_MONGODB_URI) {
-      dbUri = process.env.TEST_MONGODB_URI;
-    } else {
-      const { uri, stop } = await createTestDb({ dbName: 'queueless_e2e' });
-      dbUri = uri;
-      stopTestDb = stop;
-    }
+    // Support both modes via db-helper:
+    // - default: MongoMemoryServer (isolated in-memory database)
+    // - TEST_DB_MODE=uri + TEST_MONGODB_URI: external isolated test MongoDB
+    //   (e.g. CI service container / local MongoDB when memory server is blocked)
+    const { uri: dbUri, stop } = await createTestDb({ dbName: 'queueless_e2e' });
+    stopTestDb = stop;
     if (shutdownRequested) return;
 
     await seed(dbUri);

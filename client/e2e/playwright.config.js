@@ -65,6 +65,10 @@ export default defineConfig({
         JWT_SECRET: 'e2e_jwt_secret_queueless_not_for_production',
         MEMBERSHIP_AUTH_MODE: 'ENFORCED',
         INVITATION_PREVIEW_ENABLED: 'false',
+        // Optional: when CI provides an isolated external MongoDB (replica set),
+        // pass it through so E2E does not depend on MongoMemoryServer binary download.
+        ...(process.env.TEST_DB_MODE ? { TEST_DB_MODE: process.env.TEST_DB_MODE } : {}),
+        ...(process.env.TEST_MONGODB_URI ? { TEST_MONGODB_URI: process.env.TEST_MONGODB_URI } : {}),
       },
     },
     {

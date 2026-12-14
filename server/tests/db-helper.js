@@ -41,6 +41,18 @@ const TEST_DB_MODES = Object.freeze({
   URI: 'uri',
 });
 
+function withDbName(uri, dbName) {
+  try {
+    const u = new URL(uri);
+    // Preserve auth/query params; only replace the database name path.
+    u.pathname = `/${encodeURIComponent(dbName)}`;
+    return u.toString();
+  } catch {
+    // Fallback: naive replacement (should not happen for valid Mongo URIs)
+    return uri.replace(/\/([^/?]*)?(\?|$)/, `/${encodeURIComponent(dbName)}$2`);
+  }
+}
+
 /**
  * Resolve the test database mode from environment.
  * Defaults to MEMORY (existing behavior).
@@ -68,17 +80,19 @@ async function createTestDb({ dbName = 'queueless_test' } = {}) {
   let uri;
 
   if (mode === TEST_DB_MODES.URI) {
-    uri = process.env.TEST_MONGODB_URI;
-    if (!uri) {
+    const baseUri = process.env.TEST_MONGODB_URI;
+    if (!baseUri) {
       throw new Error(
         '[db-helper] TEST_DB_MODE=uri requires TEST_MONGODB_URI to be set.'
       );
     }
-    if (isProductionUri(uri)) {
+    if (isProductionUri(baseUri)) {
       throw new Error(
-        `[db-helper] TEST_MONGODB_URI appears to target a production database: ${uri}. Refusing to connect.`
+        `[db-helper] TEST_MONGODB_URI appears to target a production database: ${baseUri}. Refusing to connect.`
       );
     }
+    // Use an isolated per-test database name (same isolation as memory mode).
+    uri = withDbName(baseUri, dbName);
     // No memory server to manage in URI mode.
   } else {
     // Mode 1: MongoDB Memory Server (existing default behavior).
@@ -121,17 +135,18 @@ async function createTestReplSet({ dbName = 'queueless_test' } = {}) {
   let uri;
 
   if (resolveTestDbMode() === TEST_DB_MODES.URI) {
-    uri = process.env.TEST_MONGODB_URI;
-    if (!uri) {
+    const baseUri = process.env.TEST_MONGODB_URI;
+    if (!baseUri) {
       throw new Error(
         '[db-helper] TEST_DB_MODE=uri requires TEST_MONGODB_URI to be set.'
       );
     }
-    if (isProductionUri(uri)) {
+    if (isProductionUri(baseUri)) {
       throw new Error(
-        `[db-helper] TEST_MONGODB_URI appears to target a production database: ${uri}. Refusing to connect.`
+        `[db-helper] TEST_MONGODB_URI appears to target a production database: ${baseUri}. Refusing to connect.`
       );
     }
+    uri = withDbName(baseUri, dbName);
   } else {
     replSet = new MongoMemoryReplSet({
       replSet: { count: 1, storageEngine: 'wiredTiger' },

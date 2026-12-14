@@ -26,11 +26,30 @@ jobs:
     name: Backend Regression
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # No dedicated MongoDB service needed: tests use MongoMemoryServer
-    # which spawns its own mongod on Linux (no Windows Application Control).
+    env:
+      # Use an isolated local MongoDB replica set (Docker) instead of MongoMemoryServer
+      # binary download. Faster and reliable on CI runners; still fully isolated.
+      TEST_DB_MODE: uri
+      TEST_MONGODB_URI: mongodb://127.0.0.1:27017/queueless_test?replicaSet=rs0&directConnection=true
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Start MongoDB replica set (isolated test DB)
+        run: |
+          docker run -d --name mongo-test -p 27017:27017 mongo:7 --replSet rs0 --bind_ip_all
+          for i in $(seq 1 30); do
+            if docker exec mongo-test mongosh --quiet --eval "db.runCommand({ping:1}).ok" 2>/dev/null | grep -q 1; then
+              echo "MongoDB is up"; break
+            fi
+            echo "Waiting for MongoDB... ($i)"; sleep 2
+          done
+          docker exec mongo-test mongosh --quiet --eval "try{rs.status().ok}catch(e){rs.initiate({_id:'rs0',members:[{_id:0,host:'127.0.0.1:27017'}]})}"
+          for i in $(seq 1 30); do
+            STATE=$(docker exec mongo-test mongosh --quiet --eval "try{rs.status().myState}catch(e){0}" 2>/dev/null || echo 0)
+            if [ "$STATE" = "1" ]; then echo "Replica set primary ready"; break; fi
+            echo "Waiting for replica set primary... ($i) state=$STATE"; sleep 2
+          done
 
       - name: Setup Node.js ${{ env.NODE_VERSION }}
         uses: actions/setup-node@v4
@@ -185,9 +204,28 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, firefox, webkit]
+    env:
+      TEST_DB_MODE: uri
+      TEST_MONGODB_URI: mongodb://127.0.0.1:27017/queueless_e2e?replicaSet=rs0&directConnection=true
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Start MongoDB replica set (isolated test DB)
+        run: |
+          docker run -d --name mongo-test -p 27017:27017 mongo:7 --replSet rs0 --bind_ip_all
+          for i in $(seq 1 30); do
+            if docker exec mongo-test mongosh --quiet --eval "db.runCommand({ping:1}).ok" 2>/dev/null | grep -q 1; then
+              echo "MongoDB is up"; break
+            fi
+            echo "Waiting for MongoDB... ($i)"; sleep 2
+          done
+          docker exec mongo-test mongosh --quiet --eval "try{rs.status().ok}catch(e){rs.initiate({_id:'rs0',members:[{_id:0,host:'127.0.0.1:27017'}]})}"
+          for i in $(seq 1 30); do
+            STATE=$(docker exec mongo-test mongosh --quiet --eval "try{rs.status().myState}catch(e){0}" 2>/dev/null || echo 0)
+            if [ "$STATE" = "1" ]; then echo "Replica set primary ready"; break; fi
+            echo "Waiting for replica set primary... ($i) state=$STATE"; sleep 2
+          done
 
       - name: Setup Node.js ${{ env.NODE_VERSION }}
         uses: actions/setup-node@v4
@@ -223,6 +261,8 @@ jobs:
           JWT_SECRET: ${{ env.JWT_SECRET }}
           MEMBERSHIP_AUTH_MODE: ENFORCED
           INVITATION_PREVIEW_ENABLED: 'false'
+          TEST_DB_MODE: ${{ env.TEST_DB_MODE }}
+          TEST_MONGODB_URI: ${{ env.TEST_MONGODB_URI }}
         run: npx playwright test -c e2e/playwright.config.js --project=${{ matrix.browser }}
 
       - name: Upload Playwright report (${{ matrix.browser }})
@@ -241,19 +281,44 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     needs: [frontend]
+    env:
+      TEST_DB_MODE: uri
+      TEST_MONGODB_URI: mongodb://127.0.0.1:27017/queueless_e2e?replicaSet=rs0&directConnection=true
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Start MongoDB replica set (isolated test DB)
+        run: |
+          docker run -d --name mongo-test -p 27017:27017 mongo:7 --replSet rs0 --bind_ip_all
+          for i in $(seq 1 30); do
+            if docker exec mongo-test mongosh --quiet --eval "db.runCommand({ping:1}).ok" 2>/dev/null | grep -q 1; then
+              echo "MongoDB is up"; break
+            fi
+            echo "Waiting for MongoDB... ($i)"; sleep 2
+          done
+          docker exec mongo-test mongosh --quiet --eval "try{rs.status().ok}catch(e){rs.initiate({_id:'rs0',members:[{_id:0,host:'127.0.0.1:27017'}]})}"
+          for i in $(seq 1 30); do
+            STATE=$(docker exec mongo-test mongosh --quiet --eval "try{rs.status().myState}catch(e){0}" 2>/dev/null || echo 0)
+            if [ "$STATE" = "1" ]; then echo "Replica set primary ready"; break; fi
+            echo "Waiting for replica set primary... ($i) state=$STATE"; sleep 2
+          done
 
       - name: Setup Node.js ${{ env.NODE_VERSION }}
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
-          cache-dependency-path: client/package-lock.json
+          cache-dependency-path: |
+            client/package-lock.json
+            server/package-lock.json
 
       - name: Install client dependencies
         working-directory: ./client
+        run: npm ci
+
+      - name: Install server dependencies
+        working-directory: ./server
         run: npm ci
 
       - name: Install Playwright system dependencies
@@ -273,6 +338,8 @@ jobs:
           JWT_SECRET: ${{ env.JWT_SECRET }}
           MEMBERSHIP_AUTH_MODE: ENFORCED
           INVITATION_PREVIEW_ENABLED: 'false'
+          TEST_DB_MODE: ${{ env.TEST_DB_MODE }}
+          TEST_MONGODB_URI: ${{ env.TEST_MONGODB_URI }}
         run: npx playwright test -c e2e/playwright.config.js accessibility.e2e.spec.js --project=chromium
 
       - name: Upload accessibility evidence
