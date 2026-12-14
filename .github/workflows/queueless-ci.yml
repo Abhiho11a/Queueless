@@ -30,7 +30,7 @@ jobs:
       # Use an isolated local MongoDB replica set (Docker) instead of MongoMemoryServer
       # binary download. Faster and reliable on CI runners; still fully isolated.
       TEST_DB_MODE: uri
-      TEST_MONGODB_URI: mongodb://127.0.0.1:27017/queueless_test?replicaSet=rs0&directConnection=true
+      TEST_MONGODB_URI: mongodb://127.0.0.1:27017/queueless_test?replicaSet=rs0
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -206,7 +206,7 @@ jobs:
         browser: [chromium, firefox, webkit]
     env:
       TEST_DB_MODE: uri
-      TEST_MONGODB_URI: mongodb://127.0.0.1:27017/queueless_e2e?replicaSet=rs0&directConnection=true
+      TEST_MONGODB_URI: mongodb://127.0.0.1:27017/queueless_e2e?replicaSet=rs0
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -283,7 +283,7 @@ jobs:
     needs: [frontend]
     env:
       TEST_DB_MODE: uri
-      TEST_MONGODB_URI: mongodb://127.0.0.1:27017/queueless_e2e?replicaSet=rs0&directConnection=true
+      TEST_MONGODB_URI: mongodb://127.0.0.1:27017/queueless_e2e?replicaSet=rs0
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

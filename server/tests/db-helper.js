@@ -155,13 +155,17 @@ async function createTestReplSet({ dbName = 'queueless_test' } = {}) {
     uri = replSet.getUri(dbName);
   }
 
-  await mongoose.connect(uri, {
+  const connectOptions = {
     serverSelectionTimeoutMS: 30000,
     connectTimeoutMS: 30000,
     socketTimeoutMS: 60000,
     maxPoolSize: 10,
-    directConnection: true,
-  });
+  };
+  // Memory-mode replset is a single mongod process; directConnection avoids
+  // replica-set discovery quirks. URI mode may point to a real replica set.
+  if (replSet) connectOptions.directConnection = true;
+
+  await mongoose.connect(uri, connectOptions);
 
   const stop = async () => {
     try {
