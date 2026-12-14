@@ -12,7 +12,8 @@ const Service = require('../src/models/Service');
 const Counter = require('../src/models/Counter');
 const Queue = require('../src/models/Queue');
 const { QueueEntry } = require('../src/models/QueueEntry');
-const { ROLES } = require('../src/constants');
+const OrganizationMembership = require('../src/models/OrganizationMembership');
+const { ROLES, MEMBERSHIP_ROLES, MEMBERSHIP_STATUS } = require('../src/constants');
 
 let stopTestDb;
 let adminToken;
@@ -72,6 +73,15 @@ test.before(async () => {
     password: 'password123',
     role: ROLES.ORGANIZATION_ADMIN,
     organizationId: org._id,
+  });
+
+  // Membership-native authorization (ENFORCED): admin must have an active
+  // organization membership with a role that grants analytics/QR permissions.
+  await OrganizationMembership.create({
+    userId: admin._id,
+    organizationId: org._id,
+    role: MEMBERSHIP_ROLES.ORGANIZATION_OWNER,
+    status: MEMBERSHIP_STATUS.ACTIVE,
   });
 
   const loginRes = await request(app)
