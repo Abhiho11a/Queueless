@@ -21,6 +21,7 @@ const mongoose = require('mongoose');
 const { MongoMemoryServer, MongoMemoryReplSet } = require('mongodb-memory-server');
 
 const PRODUCTION_DB_NAME_RE = /^(production|prod|queueless_prod|atlas-prod)$/i;
+const SAFE_TEST_DB_NAME_RE = /^queueless([_-]|$)/i;
 
 function isProductionUri(uri) {
   if (!uri || typeof uri !== 'string') return false;
@@ -34,6 +35,26 @@ function isProductionUri(uri) {
     // Not a parseable URI; let mongoose handle the error.
   }
   return false;
+}
+
+function makeUniqueDbName(base = 'queueless_test') {
+  const safeBase = String(base || 'queueless_test')
+    .replace(/[^a-zA-Z0-9_-]/g, '_')
+    .slice(0, 30);
+  const run = String(process.env.GITHUB_RUN_ID || process.env.CI_RUN_ID || 'local')
+    .replace(/[^a-zA-Z0-9_-]/g, '')
+    .slice(0, 12);
+  const suffix = `${process.pid}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  return `${safeBase}_${run}_${suffix}`.slice(0, 63);
+}
+
+function assertSafeTestDbName(dbName) {
+  if (!dbName || typeof dbName !== 'string') {
+    throw new Error('[db-helper] Refusing DB operation without a test database name.');
+  }
+  if (PRODUCTION_DB_NAME_RE.test(dbName) || !SAFE_TEST_DB_NAME_RE.test(dbName)) {
+    throw new Error(`[db-helper] Refusing unsafe/non-test database name: ${dbName}`);
+  }
 }
 
 const TEST_DB_MODES = Object.freeze({
@@ -73,36 +94,53 @@ function resolveTestDbMode() {
  *   stop           — async function to tear down (disconnect + stop memory server)
  *   mode           — the resolved mode ('memory' | 'uri')
  *   mongoServer    — the MongoMemoryServer instance (null in URI mode)
+ *   dbName         — the actual isolated database name used
  */
 async function createTestDb({ dbName = 'queueless_test' } = {}) {
   const mode = resolveTestDbMode();
   let mongoServer = null;
   let uri;
+  const actualDbName = makeUniqueDbName(dbName);
 
   if (mode === TEST_DB_MODES.URI) {
-    const baseUri = process.env.TEST_MONGODB_URI;
+    const baseUri = process.env.TEST_MONGODB_STANDALONE_URI || process.env.TEST_MONGODB_URI;
     if (!baseUri) {
       throw new Error(
-        '[db-helper] TEST_DB_MODE=uri requires TEST_MONGODB_URI to be set.'
+        '[db-helper] TEST_DB_MODE=uri requires TEST_MONGODB_URI (or TEST_MONGODB_STANDALONE_URI) to be set.'
       );
     }
     if (isProductionUri(baseUri)) {
       throw new Error(
-        `[db-helper] TEST_MONGODB_URI appears to target a production database: ${baseUri}. Refusing to connect.`
+        '[db-helper] Test MongoDB URI appears to target a production database. Refusing to connect.'
       );
     }
     // Use an isolated per-test database name (same isolation as memory mode).
-    uri = withDbName(baseUri, dbName);
+    uri = withDbName(baseUri, actualDbName);
     // No memory server to manage in URI mode.
   } else {
     // Mode 1: MongoDB Memory Server (existing default behavior).
     mongoServer = await MongoMemoryServer.create();
-    uri = mongoServer.getUri(dbName);
+    uri = mongoServer.getUri(actualDbName);
   }
 
   const stop = async () => {
     try {
       if (mongoose.connection.readyState !== 0) {
+        // In URI mode, drop only this isolated test DB to prevent cross-run collisions.
+        if (mode === TEST_DB_MODES.URI) {
+          const connectedName = mongoose.connection.name;
+          assertSafeTestDbName(actualDbName);
+          if (connectedName && connectedName !== actualDbName) {
+            // Do not drop an unexpected database.
+            console.warn(`[db-helper] skip drop: connected db "${connectedName}" != expected "${actualDbName}"`);
+          } else {
+            try {
+              await mongoose.connection.dropDatabase();
+            } catch (e) {
+              console.warn(`[db-helper] dropDatabase warning for ${actualDbName}: ${e.message}`);
+            }
+          }
+        }
         await mongoose.disconnect();
       }
     } catch {
@@ -117,7 +155,7 @@ async function createTestDb({ dbName = 'queueless_test' } = {}) {
     }
   };
 
-  return { uri, stop, mode, mongoServer };
+  return { uri, stop, mode, mongoServer, dbName: actualDbName };
 }
 
 /**
@@ -128,31 +166,46 @@ async function createTestDb({ dbName = 'queueless_test' } = {}) {
 async function createTestReplSet({ dbName = 'queueless_test' } = {}) {
   let replSet = null;
   let uri;
+  const mode = resolveTestDbMode();
+  const actualDbName = makeUniqueDbName(dbName);
 
-  if (resolveTestDbMode() === TEST_DB_MODES.URI) {
-    const baseUri = process.env.TEST_MONGODB_URI;
+  if (mode === TEST_DB_MODES.URI) {
+    const baseUri = process.env.TEST_MONGODB_REPLSET_URI || process.env.TEST_MONGODB_URI;
     if (!baseUri) {
       throw new Error(
-        '[db-helper] TEST_DB_MODE=uri requires TEST_MONGODB_URI to be set.'
+        '[db-helper] TEST_DB_MODE=uri requires TEST_MONGODB_URI (or TEST_MONGODB_REPLSET_URI) to be set.'
       );
     }
     if (isProductionUri(baseUri)) {
       throw new Error(
-        `[db-helper] TEST_MONGODB_URI appears to target a production database: ${baseUri}. Refusing to connect.`
+        '[db-helper] Test MongoDB URI appears to target a production database. Refusing to connect.'
       );
     }
-    uri = withDbName(baseUri, dbName);
+    uri = withDbName(baseUri, actualDbName);
   } else {
     replSet = new MongoMemoryReplSet({
       replSet: { count: 1, storageEngine: 'wiredTiger' },
     });
     await replSet.start();
-    uri = replSet.getUri(dbName);
+    uri = replSet.getUri(actualDbName);
   }
 
   const stop = async () => {
     try {
       if (mongoose.connection.readyState !== 0) {
+        if (mode === TEST_DB_MODES.URI) {
+          const connectedName = mongoose.connection.name;
+          assertSafeTestDbName(actualDbName);
+          if (connectedName && connectedName !== actualDbName) {
+            console.warn(`[db-helper] skip drop: connected db "${connectedName}" != expected "${actualDbName}"`);
+          } else {
+            try {
+              await mongoose.connection.dropDatabase();
+            } catch (e) {
+              console.warn(`[db-helper] dropDatabase warning for ${actualDbName}: ${e.message}`);
+            }
+          }
+        }
         await mongoose.disconnect();
       }
     } catch {
@@ -167,7 +220,7 @@ async function createTestReplSet({ dbName = 'queueless_test' } = {}) {
     }
   };
 
-  return { uri, stop, mode: resolveTestDbMode(), replSet };
+  return { uri, stop, mode, replSet, dbName: actualDbName };
 }
 
 module.exports = {
@@ -176,4 +229,6 @@ module.exports = {
   resolveTestDbMode,
   TEST_DB_MODES,
   isProductionUri,
+  withDbName,
+  makeUniqueDbName,
 };

@@ -269,11 +269,17 @@ test('conflicting --apply and --dry-run is rejected', async () => {
 
 test('missing required DB configuration is refused', async () => {
   // No --db and no MONGODB_URI -> the script must refuse without writing.
+  // Scrub test/CI DB env vars so the subprocess cannot inherit a valid URI.
+  const env = { ...process.env, MONGODB_URI: '' };
+  delete env.TEST_MONGODB_URI;
+  delete env.TEST_MONGODB_REPLSET_URI;
+  delete env.TEST_MONGODB_STANDALONE_URI;
+  delete env.MONGO_URL;
   const res = spawnSync(NODE, [SCRIPT, '--apply', '--force-nonprod'], {
     cwd: SERVER_DIR,
     encoding: 'utf8',
     timeout: 60000,
-    env: { ...process.env, MONGODB_URI: '' },
+    env,
   });
   assert.notEqual(res.status, 0, 'expected non-zero exit when no DB URI is available');
   assert.doesNotMatch(res.stdout || '', /complete\./);

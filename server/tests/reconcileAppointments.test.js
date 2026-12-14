@@ -11,10 +11,12 @@ const SCRIPT_PATH = path.resolve(__dirname, '../scripts/reconcileAppointments.js
 
 describe('reconcileAppointments.js read-only audit', () => {
   let stopTestDb;
+  let testUri;
 
   before(async () => {
     const { uri, stop } = await createTestDb({ dbName: 'queueless_reconcile_test' });
     stopTestDb = stop;
+    testUri = uri;
     await mongoose.connect(uri);
   });
 
@@ -28,7 +30,7 @@ describe('reconcileAppointments.js read-only audit', () => {
   });
 
   it('refuses NODE_ENV=production', () => {
-    const res = spawnSync(process.execPath, [SCRIPT_PATH, '--db', uri], {
+    const res = spawnSync(process.execPath, [SCRIPT_PATH, '--db', testUri], {
       env: { ...process.env, NODE_ENV: 'production' },
       encoding: 'utf8',
     });

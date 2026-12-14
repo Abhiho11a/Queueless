@@ -24,7 +24,11 @@ env:
   MEMBERSHIP_AUTH_MODE: ENFORCED
   INVITATION_PREVIEW_ENABLED: 'false'
   TEST_DB_MODE: uri
+  # Replica-set endpoint (transactions / RS-required tests)
   TEST_MONGODB_URI: mongodb://127.0.0.1:27017/queueless_diag?replicaSet=rs0
+  TEST_MONGODB_REPLSET_URI: mongodb://127.0.0.1:27017/queueless_diag?replicaSet=rs0
+  # Standalone endpoint (fallback/standalone-specific tests)
+  TEST_MONGODB_STANDALONE_URI: mongodb://127.0.0.1:27018/queueless_diag
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -71,6 +75,18 @@ jobs:
           done
           if [ "$READY" != "1" ]; then echo "Replica set not primary"; docker logs mongo-test | tail -n 200; exit 1; fi
           docker ps --filter name=mongo-test --format 'id={{.ID}} status={{.Status}} ports={{.Ports}}'
+
+      - name: Stage 1b - Start standalone MongoDB (for fallback/standalone tests)
+        run: |
+          set -euo pipefail
+          docker run -d --name mongo-standalone -p 27018:27017 mongo:7 --bind_ip_all
+          for i in $(seq 1 30); do
+            if docker exec mongo-standalone mongosh --quiet --eval "db.runCommand({ping:1}).ok" 2>/dev/null | grep -q 1; then
+              echo "Standalone MongoDB is up"; break
+            fi
+            echo "Waiting for standalone MongoDB... ($i)"; sleep 2
+          done
+          docker exec mongo-standalone mongosh --quiet --eval "const h=db.hello(); if(h.setName) { throw new Error('expected standalone, got replset '+h.setName); } print('STANDALONE_OK');"
 
       - name: Stage 2 - Replica set diagnostics
         run: |
@@ -295,6 +311,7 @@ jobs:
             /tmp/ql_e2e_server.log
             /tmp/ql_health.json
             /tmp/ql_mongo.log
+            /tmp/ql_mongo_standalone.log
             client/playwright-report/**
             client/test-results/**
           retention-days: 7
@@ -304,5 +321,6 @@ jobs:
         run: |
           if [ -f /tmp/ql_e2e_server.pid ]; then kill "$(cat /tmp/ql_e2e_server.pid)" 2>/dev/null || true; fi
           docker logs mongo-test > /tmp/ql_mongo.log 2>&1 || true
-          tail -n 100 /tmp/ql_mongo.log || true
-          docker rm -f mongo-test || true
+          docker logs mongo-standalone > /tmp/ql_mongo_standalone.log 2>&1 || true
+          tail -n 50 /tmp/ql_mongo.log || true
+          docker rm -f mongo-test mongo-standalone || true

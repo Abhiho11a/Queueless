@@ -31,6 +31,8 @@ jobs:
       # binary download. Faster and reliable on CI runners; still fully isolated.
       TEST_DB_MODE: uri
       TEST_MONGODB_URI: mongodb://127.0.0.1:27017/queueless_test?replicaSet=rs0
+      TEST_MONGODB_REPLSET_URI: mongodb://127.0.0.1:27017/queueless_test?replicaSet=rs0
+      TEST_MONGODB_STANDALONE_URI: mongodb://127.0.0.1:27018/queueless_test
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -50,6 +52,17 @@ jobs:
             if [ "$STATE" = "1" ]; then echo "Replica set primary ready"; break; fi
             echo "Waiting for replica set primary... ($i) state=$STATE"; sleep 2
           done
+
+      - name: Start standalone MongoDB (for standalone/fallback tests)
+        run: |
+          docker run -d --name mongo-standalone -p 27018:27017 mongo:7 --bind_ip_all
+          for i in $(seq 1 30); do
+            if docker exec mongo-standalone mongosh --quiet --eval "db.runCommand({ping:1}).ok" 2>/dev/null | grep -q 1; then
+              echo "Standalone MongoDB is up"; break
+            fi
+            echo "Waiting for standalone MongoDB... ($i)"; sleep 2
+          done
+          docker exec mongo-standalone mongosh --quiet --eval "const h=db.hello(); if(h.setName) { throw new Error('expected standalone, got replset '+h.setName); } print('STANDALONE_OK');"
 
       - name: Setup Node.js ${{ env.NODE_VERSION }}
         uses: actions/setup-node@v4
@@ -227,6 +240,17 @@ jobs:
             echo "Waiting for replica set primary... ($i) state=$STATE"; sleep 2
           done
 
+      - name: Start standalone MongoDB (for standalone/fallback tests)
+        run: |
+          docker run -d --name mongo-standalone -p 27018:27017 mongo:7 --bind_ip_all
+          for i in $(seq 1 30); do
+            if docker exec mongo-standalone mongosh --quiet --eval "db.runCommand({ping:1}).ok" 2>/dev/null | grep -q 1; then
+              echo "Standalone MongoDB is up"; break
+            fi
+            echo "Waiting for standalone MongoDB... ($i)"; sleep 2
+          done
+          docker exec mongo-standalone mongosh --quiet --eval "const h=db.hello(); if(h.setName) { throw new Error('expected standalone, got replset '+h.setName); } print('STANDALONE_OK');"
+
       - name: Setup Node.js ${{ env.NODE_VERSION }}
         uses: actions/setup-node@v4
         with:
@@ -303,6 +327,17 @@ jobs:
             if [ "$STATE" = "1" ]; then echo "Replica set primary ready"; break; fi
             echo "Waiting for replica set primary... ($i) state=$STATE"; sleep 2
           done
+
+      - name: Start standalone MongoDB (for standalone/fallback tests)
+        run: |
+          docker run -d --name mongo-standalone -p 27018:27017 mongo:7 --bind_ip_all
+          for i in $(seq 1 30); do
+            if docker exec mongo-standalone mongosh --quiet --eval "db.runCommand({ping:1}).ok" 2>/dev/null | grep -q 1; then
+              echo "Standalone MongoDB is up"; break
+            fi
+            echo "Waiting for standalone MongoDB... ($i)"; sleep 2
+          done
+          docker exec mongo-standalone mongosh --quiet --eval "const h=db.hello(); if(h.setName) { throw new Error('expected standalone, got replset '+h.setName); } print('STANDALONE_OK');"
 
       - name: Setup Node.js ${{ env.NODE_VERSION }}
         uses: actions/setup-node@v4

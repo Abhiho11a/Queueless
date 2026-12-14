@@ -12,7 +12,9 @@ const Service = require('../src/models/Service');
 const Counter = require('../src/models/Counter');
 const { QueueEntry, QUEUE_ENTRY_STATUS } = require('../src/models/QueueEntry');
 const Queue = require('../src/models/Queue');
-const { ROLES } = require('../src/constants');
+const OrganizationMembership = require('../src/models/OrganizationMembership');
+const BranchAssignment = require('../src/models/BranchAssignment');
+const { ROLES, MEMBERSHIP_ROLES, MEMBERSHIP_STATUS, BRANCH_ASSIGNMENT_STATUS } = require('../src/constants');
 
 let stopTestDb;
 let staffToken;
@@ -100,6 +102,21 @@ test.before(async () => {
     role: ROLES.STAFF,
     organizationId: org._id,
     assignedBranchId: branch._id,
+  });
+
+  // ENFORCED membership authz requires an active membership and branch assignment
+  // for staff queue operations (call-next/status). Keep staff role/scope minimal.
+  const staffMembership = await OrganizationMembership.create({
+    userId: staff._id,
+    organizationId: org._id,
+    role: MEMBERSHIP_ROLES.STAFF,
+    status: MEMBERSHIP_STATUS.ACTIVE,
+  });
+  await BranchAssignment.create({
+    membershipId: staffMembership._id,
+    organizationId: org._id,
+    branchId: branch._id,
+    status: BRANCH_ASSIGNMENT_STATUS.ACTIVE,
   });
 
   const loginRes = await request(app)

@@ -12,10 +12,12 @@ const SCRIPT_PATH = path.resolve(__dirname, '../scripts/migrateMemberships.js');
 
 describe('migrateMemberships.js Phase 3.2 safety', () => {
   let stopTestDb;
+  let testUri;
 
   before(async () => {
     const { uri, stop } = await createTestDb({ dbName: 'queueless_mig_safety' });
     stopTestDb = stop;
+    testUri = uri;
     await mongoose.connect(uri, { autoIndex: false, autoCreate: false });
   });
 
@@ -32,7 +34,7 @@ describe('migrateMemberships.js Phase 3.2 safety', () => {
   it('dry-run creates no collections or indexes (genuinely read-only)', async () => {
     const res = spawnSync(
       process.execPath,
-      [SCRIPT_PATH, '--dry-run', '--db', uri],
+      [SCRIPT_PATH, '--dry-run', '--db', testUri],
       { env: { ...process.env, NODE_ENV: 'test' }, encoding: 'utf8' }
     );
     assert.equal(res.status, 0, res.stderr);
@@ -65,7 +67,7 @@ describe('migrateMemberships.js Phase 3.2 safety', () => {
 
     const res = spawnSync(
       process.execPath,
-      [SCRIPT_PATH, '--dry-run', '--db', uri],
+      [SCRIPT_PATH, '--dry-run', '--db', testUri],
       { env: { ...process.env, NODE_ENV: 'test' }, encoding: 'utf8' }
     );
     assert.equal(res.status, 0, res.stderr);
@@ -84,7 +86,7 @@ describe('migrateMemberships.js Phase 3.2 safety', () => {
     try {
       const res = spawnSync(
         process.execPath,
-        [SCRIPT_PATH, '--apply', '--db', uri],
+        [SCRIPT_PATH, '--apply', '--db', testUri],
         { env: { ...process.env, NODE_ENV: 'test' }, encoding: 'utf8' }
       );
       assert.equal(res.status, 3);
@@ -95,7 +97,9 @@ describe('migrateMemberships.js Phase 3.2 safety', () => {
   });
 
   it('refuses production-named database target', () => {
-    const prodUri = uri.replace('queueless_mig_safety', 'queueless_prod');
+    // Replace the unique test DB name segment with a production-like name while
+    // preserving URI query params. The resulting DB name must be rejected.
+    const prodUri = testUri.replace(/\/queueless_mig_safety[^/?]*/, '/queueless_prod_target');
     const res = spawnSync(
       process.execPath,
       [SCRIPT_PATH, '--apply', '--db', prodUri],

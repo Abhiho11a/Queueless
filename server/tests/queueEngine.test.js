@@ -11,7 +11,9 @@ const Department = require('../src/models/Department');
 const Service = require('../src/models/Service');
 const Counter = require('../src/models/Counter');
 const { QueueEntry, QUEUE_ENTRY_STATUS } = require('../src/models/QueueEntry');
-const { ROLES } = require('../src/constants');
+const OrganizationMembership = require('../src/models/OrganizationMembership');
+const BranchAssignment = require('../src/models/BranchAssignment');
+const { ROLES, MEMBERSHIP_ROLES, MEMBERSHIP_STATUS, BRANCH_ASSIGNMENT_STATUS } = require('../src/constants');
 
 let stopTestDb;
 let staffToken;
@@ -64,6 +66,19 @@ test.before(async () => {
     role: ROLES.STAFF,
     organizationId: org._id,
     assignedBranchId: branch._id,
+  });
+
+  const staffMembership = await OrganizationMembership.create({
+    userId: staff._id,
+    organizationId: org._id,
+    role: MEMBERSHIP_ROLES.STAFF,
+    status: MEMBERSHIP_STATUS.ACTIVE,
+  });
+  await BranchAssignment.create({
+    membershipId: staffMembership._id,
+    organizationId: org._id,
+    branchId: branch._id,
+    status: BRANCH_ASSIGNMENT_STATUS.ACTIVE,
   });
 
   counter = await Counter.create({

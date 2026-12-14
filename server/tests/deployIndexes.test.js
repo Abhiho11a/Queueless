@@ -17,10 +17,12 @@ const SCRIPT_PATH = path.resolve(__dirname, '../scripts/deployIndexes.js');
 
 describe('deployIndexes.js safety & verification', () => {
   let stopTestDb;
+  let testUri;
 
   before(async () => {
     const { uri, stop } = await createTestDb({ dbName: 'queueless_idx_test' });
     stopTestDb = stop;
+    testUri = uri;
     await mongoose.connect(uri);
   });
 
@@ -36,7 +38,7 @@ describe('deployIndexes.js safety & verification', () => {
   it('refuses NODE_ENV=production regardless of --force-nonprod, --apply, and --confirm', () => {
     const res = spawnSync(
       process.execPath,
-      [SCRIPT_PATH, '--apply', '--confirm', '--force-nonprod', '--db', uri],
+      [SCRIPT_PATH, '--apply', '--confirm', '--force-nonprod', '--db', testUri],
       {
         env: { ...process.env, NODE_ENV: 'production' },
         encoding: 'utf8',
@@ -60,7 +62,7 @@ describe('deployIndexes.js safety & verification', () => {
   it('dry-run reports missing indexes without creating collections', async () => {
     const res = spawnSync(
       process.execPath,
-      [SCRIPT_PATH, '--db', uri],
+      [SCRIPT_PATH, '--db', testUri],
       { env: { ...process.env, NODE_ENV: 'test' }, encoding: 'utf8' }
     );
     assert.equal(res.status, 0, res.stderr);

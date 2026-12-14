@@ -8,7 +8,8 @@ const User = require('../src/models/User');
 const { Organization } = require('../src/models/Organization');
 const Counter = require('../src/models/Counter');
 const { QueueEntry, QUEUE_ENTRY_STATUS } = require('../src/models/QueueEntry');
-const { ROLES } = require('../src/constants');
+const OrganizationMembership = require('../src/models/OrganizationMembership');
+const { ROLES, MEMBERSHIP_ROLES, MEMBERSHIP_STATUS } = require('../src/constants');
 
 let stopTestDb;
 let adminToken;
@@ -43,6 +44,12 @@ test.before(async () => {
     role: ROLES.ORGANIZATION_ADMIN,
     organizationId: org._id,
   });
+  await OrganizationMembership.create({
+    userId: admin._id,
+    organizationId: org._id,
+    role: MEMBERSHIP_ROLES.ORGANIZATION_OWNER,
+    status: MEMBERSHIP_STATUS.ACTIVE,
+  });
 
   // Staff (for call-next)
   const staff = await User.create({
@@ -51,6 +58,12 @@ test.before(async () => {
     password: 'password123',
     role: ROLES.STAFF,
     organizationId: org._id,
+  });
+  await OrganizationMembership.create({
+    userId: staff._id,
+    organizationId: org._id,
+    role: MEMBERSHIP_ROLES.STAFF,
+    status: MEMBERSHIP_STATUS.ACTIVE,
   });
 
   const adminLogin = await request(app)
