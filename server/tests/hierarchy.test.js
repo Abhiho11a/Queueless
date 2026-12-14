@@ -10,7 +10,8 @@ const Branch = require('../src/models/Branch');
 const Department = require('../src/models/Department');
 const Service = require('../src/models/Service');
 const Counter = require('../src/models/Counter');
-const { ROLES } = require('../src/constants');
+const OrganizationMembership = require('../src/models/OrganizationMembership');
+const { ROLES, MEMBERSHIP_ROLES, MEMBERSHIP_STATUS } = require('../src/constants');
 
 let stopTestDb;
 let adminToken;
@@ -43,6 +44,12 @@ test.before(async () => {
     password: 'password123',
     role: ROLES.ORGANIZATION_ADMIN,
     organizationId: org._id,
+  });
+  await OrganizationMembership.create({
+    userId: admin._id,
+    organizationId: org._id,
+    role: MEMBERSHIP_ROLES.ORGANIZATION_OWNER,
+    status: MEMBERSHIP_STATUS.ACTIVE,
   });
 
   const loginRes = await request(app)
