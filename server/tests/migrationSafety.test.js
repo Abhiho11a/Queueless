@@ -4,25 +4,24 @@ const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { createTestDb } = require('./db-helper');
 
 const { LOCK_PATH } = require('../scripts/migrateMemberships');
 
 const SCRIPT_PATH = path.resolve(__dirname, '../scripts/migrateMemberships.js');
 
 describe('migrateMemberships.js Phase 3.2 safety', () => {
-  let mongod;
-  let uri;
+  let stopTestDb;
 
   before(async () => {
-    mongod = await MongoMemoryServer.create();
-    uri = mongod.getUri('queueless_mig_safety');
+    const { uri, stop } = await createTestDb({ dbName: 'queueless_mig_safety' });
+    stopTestDb = stop;
     await mongoose.connect(uri, { autoIndex: false, autoCreate: false });
   });
 
   after(async () => {
     await mongoose.disconnect();
-    if (mongod) await mongod.stop();
+    if (stopTestDb) await stopTestDb();
   });
 
   beforeEach(async () => {
@@ -106,3 +105,4 @@ describe('migrateMemberships.js Phase 3.2 safety', () => {
     assert.match(res.stderr, /appears to be a production database/i);
   });
 });
+

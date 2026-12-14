@@ -2,23 +2,23 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
 const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { createTestDb } = require('./db-helper');
 const app = require('../src/app');
 const User = require('../src/models/User');
 
-let mongoServer;
+let stopTestDb;
 
-// Setup in-memory MongoDB
+// Setup test MongoDB (Mode 1: MongoMemoryServer by default; Mode 2: TEST_MONGODB_URI)
 test.before(async () => {
-  mongoServer = await MongoMemoryServer.create();
-  const uri = mongoServer.getUri();
+  const { uri, stop } = await createTestDb();
+  stopTestDb = stop;
   await mongoose.connect(uri);
 });
 
 // Cleanup after all tests
 test.after(async () => {
   await mongoose.disconnect();
-  if (mongoServer) await mongoServer.stop();
+  if (stopTestDb) await stopTestDb();
 });
 
 // Clean users between tests

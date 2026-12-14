@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
 const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { createTestDb } = require('./db-helper');
 const app = require('../src/app');
 const User = require('../src/models/User');
 const { Organization } = require('../src/models/Organization');
@@ -12,7 +12,7 @@ const Service = require('../src/models/Service');
 const Counter = require('../src/models/Counter');
 const { ROLES } = require('../src/constants');
 
-let mongoServer;
+let stopTestDb;
 let adminToken;
 let org;
 let branch;
@@ -20,8 +20,8 @@ let dept;
 let service;
 
 test.before(async () => {
-  mongoServer = await MongoMemoryServer.create();
-  const uri = mongoServer.getUri();
+  const { uri, stop } = await createTestDb();
+  stopTestDb = stop;
   await mongoose.connect(uri);
 
   // Setup test org and branch
@@ -53,7 +53,7 @@ test.before(async () => {
 
 test.after(async () => {
   await mongoose.disconnect();
-  await mongoServer.stop();
+  if (stopTestDb) await stopTestDb();
 });
 
 test('POST /api/hierarchy/departments - creates new department', async () => {
@@ -200,3 +200,5 @@ test('GET /api/hierarchy/public/:orgId/services - public service discovery', asy
   assert.equal(res.body.data.length, 1);
   assert.equal(res.body.data[0].prefix, 'GEN');
 });
+
+

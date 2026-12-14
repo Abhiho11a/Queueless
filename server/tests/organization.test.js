@@ -2,23 +2,23 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
 const mongoose = require('mongoose');
-const { MongoMemoryReplSet } = require('mongodb-memory-server');
+const { createTestReplSet } = require('./db-helper');
 const app = require('../src/app');
 const User = require('../src/models/User');
 const { Organization } = require('../src/models/Organization');
 const Branch = require('../src/models/Branch');
 const { ROLES } = require('../src/constants');
 
-let mongoServer;
+let stopTestDb;
 let adminToken;
 let adminUser;
 let otherAdminToken;
 let otherOrg;
 
 test.before(async () => {
-  mongoServer = new MongoMemoryReplSet({ replSet: { count: 1 } });
-  await mongoServer.start();
-  await mongoose.connect(mongoServer.getUri(), { directConnection: true, serverSelectionTimeoutMS: 30000 });
+  const { uri, stop } = await createTestReplSet({ dbName: 'queueless_org_replset' });
+  stopTestDb = stop;
+  await mongoose.connect(uri, { directConnection: true, serverSelectionTimeoutMS: 30000 });
 
   const deadline = Date.now() + 20000;
   while (Date.now() < deadline) {
@@ -35,7 +35,7 @@ test.before(async () => {
 
 test.after(async () => {
   await mongoose.disconnect();
-  await mongoServer.stop();
+  if (stopTestDb) await stopTestDb();
 });
 
 test('POST /api/organizations - registers new tenant and creates default main branch', async () => {
@@ -148,3 +148,4 @@ test('POST /api/organizations/:id/branches - creates new branch for org', async 
   const allBranches = await Branch.find({ organizationId: firstOrg._id });
   assert.equal(allBranches.length, 2);
 });
+

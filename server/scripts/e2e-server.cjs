@@ -23,6 +23,7 @@ const app = require('../src/app');
 const { initSocket } = require('../src/config/socket');
 const { startSocketAccessSweep, stopSocketAccessSweep } = require('../src/services/socketAccess.service');
 const { stopPresenceCleanup } = require('../src/sockets/presenceSocket');
+const { createTestDb } = require('../tests/db-helper');
 const User = require('../src/models/User');
 const Organization = require('../src/models/Organization').Organization;
 const Branch = require('../src/models/Branch');
@@ -37,6 +38,7 @@ const PASSWORD = 'Password123!';
 const PORT = parseInt(process.env.PORT, 10) || 5000;
 
 let mongoServer = null;
+let stopTestDb = null;
 let httpServer = null;
 let io = null;
 let serverReady = false;
@@ -218,10 +220,20 @@ async function main() {
   let startupError = null;
 
   try {
-    mongoServer = await MongoMemoryServer.create();
+    // Support TEST_MONGODB_URI for environments where MongoMemoryServer cannot
+    // launch (e.g. Windows Application Control blocking mongod.exe). Defaults
+    // to MongoMemoryServer (isolated in-memory database).
+    let dbUri;
+    let stopTestDb;
+    if (process.env.TEST_MONGODB_URI) {
+      dbUri = process.env.TEST_MONGODB_URI;
+    } else {
+      const { uri, stop } = await createTestDb({ dbName: 'queueless_e2e' });
+      dbUri = uri;
+      stopTestDb = stop;
+    }
     if (shutdownRequested) return;
 
-    const dbUri = mongoServer.getUri();
     await seed(dbUri);
     if (shutdownRequested) return;
 
@@ -306,10 +318,10 @@ function shutdown() {
 
     await attemptCleanup(() => mongoose.disconnect());
 
-    if (mongoServer) {
-      const serverToStop = mongoServer;
-      mongoServer = null;
-      await attemptCleanup(() => serverToStop.stop());
+    if (stopTestDb) {
+      const stopFn = stopTestDb;
+      stopTestDb = null;
+      await attemptCleanup(() => stopFn());
     }
 
     serverReady = false;

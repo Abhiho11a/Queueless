@@ -1,50 +1,84 @@
 # QueueLess — Test Execution Progress
 
-**Last updated:** 2026-12-14
+**Last updated:** 2026-12-14  
+**Branch:** `fix/mongoose-9-security-remediation`  
+**Baseline commit:** `3ad4ca2` (committed as "chore: preserve QA audit baseline changes" on `main`)
 
-## Phase 3 — Baseline Execution (complete)
+---
 
-| Check | Status | Result | Log |
-|-------|--------|--------|-----|
-| Backend tests (448) | PASS | 448/448, 0 fail | `$env:TEMP\ql_baseline_backend.log` |
-| Client lint | PASS | exit 0, warnings only | `$env:TEMP\ql_baseline_lint.log` |
-| Client production build | PASS | exit 0, chunk warning | `$env:TEMP\ql_baseline_build.log` |
-| Client dependency audit | PASS | 0 vulnerabilities | `$env:TEMP\ql_baseline_audit_client.log` |
-| Server dependency audit (prod) | BLOCKED | 2 critical (mongodb via mongoose) | `$env:TEMP\ql_baseline_audit_server_prod.log` |
-| Server dependency audit (full) | BLOCKED | 4 critical | `$env:TEMP\ql_baseline_audit_server_full.log` |
-| Deployment validation | PASS | exit 0, MongoDB reachable | `$env:TEMP\ql_baseline_deploy.log` |
+## COMPLETED PHASES
 
-## Phase 8 — Browser E2E (complete)
+### Phase A — Preserve Working State ✅
+- All uncommitted changes committed to `main`
+- Migration branch `fix/mongoose-9-security-remediation` created
+- Backups: `server/package.json.bak.mongoose8`, `server/package-lock.json.bak.mongoose8`
 
-| Check | Status | Result | Log |
-|-------|--------|--------|-----|
-| Playwright E2E (24 tests) | PASS | 24/24 passed | `$env:TEMP\ql_e2e_baseline.log` |
+### Phase B — Critical Dependency Security Remediation ✅
+- `mongoose`: ^8.9.5 → ^9.13.4 (production)
+- `mongodb-memory-server`: ^10.1.3 → ^12.0.0 (dev-only)
+- `package-lock.json` regenerated
+- **Production audit: 0 critical** (was 2)
+- **Full audit: 0 critical** (was 4)
+- Root cause: mongoose@8.24.13 is the final 8.x release, bundles mongodb@6.20.0 which cannot reach patched mongodb@7.x needed for CRITICAL SRV advisory. Mongoose 9 was the only supported remediation path.
 
-## Phase 9 — Public Website / Landing Page (complete)
+### Phase B2 — Portable Test Database Architecture ✅
+- Created `server/tests/db-helper.js` with `createTestDb()` and `createTestReplSet()`
+- Supports Mode 1 (MongoMemoryServer, default) and Mode 2 (TEST_MONGODB_URI)
+- Production URIs explicitly rejected
+- All 32 backend test files updated to use db-helper
+- `server/scripts/e2e-server.cjs` updated to support TEST_MONGODB_URI
 
-| Check | Status | Result | Log |
-|-------|--------|--------|-----|
-| Landing page E2E (4 tests) | PASS | 4/4 passed | `$env:TEMP\ql_e2e_landing7.log` |
+### Phase C — GitHub Actions CI Pipeline ✅
+- Created `.github/workflows/queueless-ci.yml`
+- 6 jobs on Ubuntu: Backend, Frontend, Dependency Security, Browser E2E (3 browsers), Accessibility, Deployment
+- CI Status Gate aggregates all results
+- No `continue-on-error` on required gates
+- No `pull_request_target`
+- Production secrets not exposed
 
-## Security & Socket Tests (complete)
+### Phase D — Frontend Component Testing ✅
+- Vitest + React Testing Library + jsdom installed
+- `client/vitest.config.js`, `client/vitest.setup.js` created
+- `npm run test:unit` added to package.json
+- **14/14 tests pass** (AuthContext 4, ProtectedRoute 5, CounterCards 5)
 
-| Check | Status | Result |
-|-------|--------|--------|
-| Security + Socket.IO backend tests | PASS | 95/95 passed |
+### Phase G — Frontend Bundle Optimization ✅
+- Removed unused `recharts` dependency
+- Removed unused imports from LandingPage.jsx
+- Added Vite vendor chunk splitting
+- Entry chunk: 564.57 kB → 194.29 kB (66% reduction, no warning)
+- Production build passes with no chunk size warnings
 
-## Defects Fixed
+---
 
-| ID | Module | Status |
-|----|--------|--------|
-| BUG-01 | LandingPage.jsx (duplicate React key) | FIXED |
+## BLOCKERS
 
-## Remaining Phases
+| Blocker | Impact | Resolution |
+|---------|--------|------------|
+| Windows Application Control blocks mongod.exe | Backend tests (448), E2E tests (28), Socket.IO tests (95), Accessibility tests cannot run locally | CI pipeline on Ubuntu (MongoMemoryServer works on Linux). Branch must be pushed to trigger CI. |
 
-- Phase 16-17: Security/Socket — COMPLETE (95/95 pass)
-- Phase 19: Accessibility — NOT RUN (no axe-core)
-- Phase 20: Cross-browser — BLOCKED (only Chromium installed)
-- Phase 21-22: Performance/Failure — NOT RUN
-- Phase 23: Deployment — COMPLETE (config validated locally)
-- Phase 24-29: Reports — IN PROGRESS
+---
 
-## Next: Create FINAL_QA_REPORT.md
+## NOT YET EXECUTED (Post-Migration)
+
+| Phase | Description | Status |
+|-------|-------------|--------|
+| Backend regression (448 tests) | Full `npm test` on mongoose 9 | Pending CI |
+| Cross-browser E2E (28 tests) | Chromium, Firefox, WebKit | Pending CI |
+| Security/Socket.IO (95 tests) | Auth, RBAC, tenant isolation, sockets | Pending CI |
+| Accessibility | axe-core WCAG 2.2 AA scans | Pending CI |
+| Deployment validation | `validateDeploymentConfig.js` | Config validated locally pre-migration |
+| Multi-user real-time | 5-browser concurrent workflow | Pending CI |
+| Performance/load | Bounded load tests | Not started |
+| Responsive visual | Multi-breakpoint screenshots | Not started |
+| Failure/recovery | Controlled failure scenarios | Not started |
+| Hosted staging smoke | Deployed Netlify + Render | Pending authorization |
+
+---
+
+## NEXT STEPS
+
+1. Push `fix/mongoose-9-security-remediation` branch to GitHub
+2. Verify GitHub Actions CI passes all jobs
+3. If CI passes, merge to main and prepare for staging
+4. Address any CI failures (investigate environment vs. code issues)

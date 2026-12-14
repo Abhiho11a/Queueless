@@ -19,7 +19,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
 const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { createTestDb } = require('./db-helper');
 const app = require('../src/app');
 const User = require('../src/models/User');
 const { Organization } = require('../src/models/Organization');
@@ -27,7 +27,7 @@ const Branch = require('../src/models/Branch');
 const OrganizationMembership = require('../src/models/OrganizationMembership');
 const { ROLES, MEMBERSHIP_ROLES, MEMBERSHIP_STATUS, ORGANIZATION_LIFECYCLE } = require('../src/constants');
 
-let mongoServer;
+let stopTestDb;
 
 const makeUser = async ({ name, email, role = ROLES.CUSTOMER }) =>
   User.create({ name, email, password: 'Password123!', phone: '9000000000', role });
@@ -45,8 +45,9 @@ let ownerMembershipId;
 let branchId;
 
 test.before(async () => {
-  mongoServer = await MongoMemoryServer.create();
-  await mongoose.connect(mongoServer.getUri());
+  const { uri, stop } = await createTestDb();
+  stopTestDb = stop;
+  await mongoose.connect(uri);
   await User.init();
   await Organization.init();
   await Branch.init();
@@ -89,7 +90,7 @@ test.before(async () => {
 
 test.after(async () => {
   await mongoose.disconnect();
-  if (mongoServer) await mongoServer.stop();
+  if (stopTestDb) await stopTestDb();
 });
 
 // The protected org operation used throughout: create a branch. This route
@@ -174,3 +175,5 @@ test('public endpoints remain accessible while org is suspended', async () => {
 
   await Organization.findByIdAndUpdate(orgId, { status: ORGANIZATION_LIFECYCLE.ACTIVE });
 });
+
+

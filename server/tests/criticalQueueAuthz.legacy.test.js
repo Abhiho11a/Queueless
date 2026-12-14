@@ -13,7 +13,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
 const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { createTestDb } = require('./db-helper');
 const app = require('../src/app');
 const User = require('../src/models/User');
 const { Organization } = require('../src/models/Organization');
@@ -27,7 +27,7 @@ const { ROLES } = require('../src/constants');
 
 const today = new Date().toISOString().split('T')[0];
 
-let mongoServer;
+let stopTestDb;
 let orgA;
 let orgB;
 let branchA1;
@@ -68,8 +68,9 @@ const makeEntry = ({ queue, org, branch, service, token, status = QUEUE_ENTRY_ST
   });
 
 test.before(async () => {
-  mongoServer = await MongoMemoryServer.create();
-  await mongoose.connect(mongoServer.getUri());
+  const { uri, stop } = await createTestDb();
+  stopTestDb = stop;
+  await mongoose.connect(uri);
 
   orgA = await Organization.create({ name: 'Tenant A', slug: 'tenant-a', industryType: 'RETAIL' });
   orgB = await Organization.create({ name: 'Tenant B', slug: 'tenant-b', industryType: 'RETAIL' });
@@ -138,7 +139,7 @@ test.before(async () => {
 
 test.after(async () => {
   await mongoose.disconnect();
-  if (mongoServer) await mongoServer.stop();
+  if (stopTestDb) await stopTestDb();
 });
 
 // ── BUG-01: cross-tenant status mutation ──────────────────────────────────
@@ -280,3 +281,5 @@ test('recall rejects a ticket in an unassigned branch of the same org', async ()
 
   assert.equal(res.status, 403, JSON.stringify(res.body));
 });
+
+

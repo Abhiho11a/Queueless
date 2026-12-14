@@ -19,7 +19,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
 const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { createTestDb } = require('./db-helper');
 const app = require('../src/app');
 const config = require('../src/config/environment');
 const User = require('../src/models/User');
@@ -36,7 +36,7 @@ const {
   ROLES,
 } = require('../src/constants');
 
-let mongoServer;
+let stopTestDb;
 let orgA;
 let orgB;
 let branchA1;
@@ -59,8 +59,9 @@ const login = async (email, password = 'Password123!') => {
 };
 
 test.before(async () => {
-  mongoServer = await MongoMemoryServer.create();
-  await mongoose.connect(mongoServer.getUri());
+  const { uri, stop } = await createTestDb();
+  stopTestDb = stop;
+  await mongoose.connect(uri);
   await Promise.all([
     User.init(),
     OrganizationMembership.init(),
@@ -134,7 +135,7 @@ test.before(async () => {
 
 test.after(async () => {
   await mongoose.disconnect();
-  if (mongoServer) await mongoServer.stop();
+  if (stopTestDb) await stopTestDb();
 });
 
 test('BUG-04: anonymous QR generation is rejected', async () => {
@@ -222,3 +223,5 @@ test('BUG-04: invalid stored branding color falls back instead of throwing', asy
   assert.equal(res.status, 200, JSON.stringify(res.body));
   assert.ok(res.body.data.qrDataUrl.startsWith('data:image/png;base64,'));
 });
+
+

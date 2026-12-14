@@ -20,7 +20,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const mongoose = require('mongoose');
-const { MongoMemoryServer, MongoMemoryReplSet } = require('mongodb-memory-server');
+const { createTestDb, createTestReplSet } = require('./db-helper');
 
 process.env.NODE_ENV = 'test';
 process.env.MEMBERSHIP_AUTH_MODE = 'ENFORCED';
@@ -46,7 +46,7 @@ const {
   ROLES,
 } = require('../src/constants');
 
-let activeMongoServer = null;
+let stopTestDb = null;
 let restoreAudit = null;
 
 test.afterEach(async () => {
@@ -60,11 +60,11 @@ test.afterEach(async () => {
   } catch (error) {
     errors.push(error);
   }
-  if (activeMongoServer) {
-    const server = activeMongoServer;
-    activeMongoServer = null;
+  if (stopTestDb) {
+    const stopFn = stopTestDb;
+    stopTestDb = null;
     try {
-      await server.stop();
+      await stopFn();
     } catch (error) {
       errors.push(error);
     }
@@ -90,12 +90,9 @@ async function initModels() {
 // NOTE: use MongoMemoryReplSet (not MongoMemoryServer with a replSet object —
 // that form treats replSet as a string name and never elects a primary).
 async function startReplicaSet() {
-  const rs = new MongoMemoryReplSet({
-    replSet: { count: 1, storageEngine: 'wiredTiger' },
-  });
-  activeMongoServer = rs;
-  await rs.start();
-  return rs;
+  const { uri, stop } = await createTestReplSet({ dbName: 'queueless_txn_rs' });
+  stopTestDb = stop;
+  return uri;
 }
 
 async function connectReplicaSet(uri) {
@@ -138,8 +135,8 @@ function forceAuditError() {
 // ═══════════════════════════════════════════════════════════════════════════
 
 test('replica-set: successful operation commits all intended writes', async () => {
-  const rs = await startReplicaSet();
-  await connectReplicaSet(rs.getUri());
+  const uri = await startReplicaSet();
+  await connectReplicaSet(uri);
   await initModels();
   await seedAdmin();
 
@@ -160,8 +157,8 @@ test('replica-set: successful operation commits all intended writes', async () =
 });
 
 test('replica-set: organization provisioning commits organization, admin, membership, and audits together', async () => {
-  const rs = await startReplicaSet();
-  await connectReplicaSet(rs.getUri());
+  const uri = await startReplicaSet();
+  await connectReplicaSet(uri);
   await initModels();
   const admin = await seedAdmin();
 
@@ -186,8 +183,8 @@ test('replica-set: organization provisioning commits organization, admin, member
 });
 
 test('replica-set: provisioning failure rolls back organization, account, membership, and audit writes', async () => {
-  const rs = await startReplicaSet();
-  await connectReplicaSet(rs.getUri());
+  const uri = await startReplicaSet();
+  await connectReplicaSet(uri);
   await initModels();
   const admin = await seedAdmin();
 
@@ -212,8 +209,8 @@ test('replica-set: provisioning failure rolls back organization, account, member
 });
 
 test('replica-set: arbitrary error rolls back all writes and is rethrown (no silent fallback)', async () => {
-  const rs = await startReplicaSet();
-  await connectReplicaSet(rs.getUri());
+  const uri = await startReplicaSet();
+  await connectReplicaSet(uri);
   await initModels();
   const admin = await seedAdmin();
 
@@ -237,8 +234,8 @@ test('replica-set: arbitrary error rolls back all writes and is rethrown (no sil
 });
 
 test('replica-set: terminated/conflicting acceptance leaves no partial state', async () => {
-  const rs = await startReplicaSet();
-  await connectReplicaSet(rs.getUri());
+  const uri = await startReplicaSet();
+  await connectReplicaSet(uri);
   await initModels();
   const admin = await seedAdmin();
 
@@ -283,9 +280,9 @@ test('replica-set: terminated/conflicting acceptance leaves no partial state', a
 // ═══════════════════════════════════════════════════════════════════════════
 
 test('standalone: fallback completes the intended operation', async () => {
-  const srv = await MongoMemoryServer.create({ instance: { storageEngine: 'wiredTiger' } });
-  activeMongoServer = srv;
-  await mongoose.connect(srv.getUri(), { serverSelectionTimeoutMS: 10000 });
+  const { uri, stop } = await createTestDb({ dbName: 'queueless_txn_standalone1' });
+  stopTestDb = stop;
+  await mongoose.connect(uri, { serverSelectionTimeoutMS: 10000 });
   const hello = await mongoose.connection.db.admin().command({ hello: 1 });
   assert.equal(hello.setName, undefined, 'MongoDB endpoint must be standalone');
   await initModels();
@@ -306,9 +303,9 @@ test('standalone: fallback completes the intended operation', async () => {
 });
 
 test('standalone: arbitrary application error propagates (not swallowed as unsupported-transaction)', async () => {
-  const srv = await MongoMemoryServer.create({ instance: { storageEngine: 'wiredTiger' } });
-  activeMongoServer = srv;
-  await mongoose.connect(srv.getUri());
+  const { uri, stop } = await createTestDb({ dbName: 'queueless_txn_standalone2' });
+  stopTestDb = stop;
+  await mongoose.connect(uri);
   const hello = await mongoose.connection.db.admin().command({ hello: 1 });
   assert.equal(hello.setName, undefined, 'MongoDB endpoint must be standalone');
   await initModels();
@@ -331,9 +328,9 @@ test('standalone: arbitrary application error propagates (not swallowed as unsup
 });
 
 test('standalone: failed acceptance compensates user, membership, audit, and invitation writes', async () => {
-  const srv = await MongoMemoryServer.create({ instance: { storageEngine: 'wiredTiger' } });
-  activeMongoServer = srv;
-  await mongoose.connect(srv.getUri(), { serverSelectionTimeoutMS: 10000 });
+  const { uri, stop } = await createTestDb({ dbName: 'queueless_txn_standalone3' });
+  stopTestDb = stop;
+  await mongoose.connect(uri, { serverSelectionTimeoutMS: 10000 });
   await initModels();
   const admin = await seedAdmin();
   const { invitation, delivery } = await invitationService.createOrganizationWithOwner({

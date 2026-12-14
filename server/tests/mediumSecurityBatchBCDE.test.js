@@ -16,7 +16,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
 const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { createTestDb } = require('./db-helper');
 const app = require('../src/app');
 const User = require('../src/models/User');
 const { Organization } = require('../src/models/Organization');
@@ -41,7 +41,7 @@ const {
   ROLES,
 } = require('../src/constants');
 
-let mongoServer;
+let stopTestDb;
 const fx = {};
 
 const login = async (email, password = 'Password123!') => {
@@ -66,8 +66,9 @@ async function makeTenant(prefix, { withService = true } = {}) {
 }
 
 test.before(async () => {
-  mongoServer = await MongoMemoryServer.create();
-  await mongoose.connect(mongoServer.getUri());
+  const { uri, stop } = await createTestDb();
+  stopTestDb = stop;
+  await mongoose.connect(uri);
   await Promise.all([
     User.init(), OrganizationMembership.init(), BranchAssignment.init(),
     OrganizationInvitation.init(), AuditLog.init(),
@@ -161,7 +162,7 @@ test.before(async () => {
 
 test.after(async () => {
   await mongoose.disconnect();
-  if (mongoServer) await mongoServer.stop();
+  if (stopTestDb) await stopTestDb();
 });
 
 // ── BUG-16: counter reference integrity ───────────────────────────────────
@@ -445,3 +446,5 @@ test('BUG-21: CastError responses do not echo the bad identifier', async () => {
   assert.equal(res.body.message, 'Invalid format for resource identifier.');
   assert.equal(JSON.stringify(res.body).includes('not-an-object-id'), false);
 });
+
+

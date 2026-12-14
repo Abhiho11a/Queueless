@@ -15,7 +15,7 @@ const assert = require('node:assert/strict');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { createTestDb } = require('./db-helper');
 
 const User = require('../src/models/User');
 const { Organization } = require('../src/models/Organization');
@@ -43,8 +43,7 @@ function runCli(args, uri) {
 // Each test gets its own fresh MongoMemoryServer. This eliminates any
 // cross-test contamination and makes the dry-run snapshot assertions reliable.
 async function withIsolatedDb(fn) {
-  const srv = await MongoMemoryServer.create();
-  const uri = srv.getUri();
+  const { uri, stop } = await createTestDb({ dbName: 'queueless_migration' });
   await mongoose.connect(uri);
   await Promise.all([
     User.init(), Organization.init(), Branch.init(), Department.init(),
@@ -83,7 +82,7 @@ async function withIsolatedDb(fn) {
     await fn(uri, ctx);
   } finally {
     await mongoose.disconnect();
-    await srv.stop();
+    await stop();
   }
 }
 
@@ -322,3 +321,4 @@ test('invalid branch reference is flagged, not silently assigned', async () => {
     }
   });
 });
+

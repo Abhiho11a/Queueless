@@ -19,14 +19,14 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
 const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { createTestDb } = require('./db-helper');
 const app = require('../src/app');
 const User = require('../src/models/User');
 const OrganizationMembership = require('../src/models/OrganizationMembership');
 const BranchAssignment = require('../src/models/BranchAssignment');
 const { ROLES, MEMBERSHIP_ROLES, MEMBERSHIP_STATUS, ORGANIZATION_LIFECYCLE } = require('../src/constants');
 
-let mongoServer;
+let stopTestDb;
 
 const makeUser = async ({ name, email, role = ROLES.CUSTOMER }) =>
   User.create({ name, email, password: 'Password123!', phone: '9000000000', role });
@@ -46,8 +46,9 @@ let ownerMembershipId;
 let managerMembershipId;
 
 test.before(async () => {
-  mongoServer = await MongoMemoryServer.create();
-  await mongoose.connect(mongoServer.getUri());
+  const { uri, stop } = await createTestDb();
+  stopTestDb = stop;
+  await mongoose.connect(uri);
   await User.init();
 
   await makeUser({ name: 'Super Admin', email: 'ws-super@qa.com', role: ROLES.SUPER_ADMIN });
@@ -121,7 +122,7 @@ test.before(async () => {
 
 test.after(async () => {
   await mongoose.disconnect();
-  if (mongoServer) await mongoServer.stop();
+  if (stopTestDb) await stopTestDb();
 });
 
 test('GET /api/me/memberships lists only the authenticated user memberships', async () => {
@@ -171,3 +172,5 @@ test('hierarchy reads are accessible to an authenticated manager', async () => {
   assert.equal(res.status, 200);
   assert.ok(Array.isArray(res.body.data));
 });
+
+

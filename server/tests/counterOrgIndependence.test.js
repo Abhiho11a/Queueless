@@ -19,7 +19,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
 const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { createTestDb } = require('./db-helper');
 const app = require('../src/app');
 const User = require('../src/models/User');
 const { Organization } = require('../src/models/Organization');
@@ -32,7 +32,7 @@ const {
 } = require('../src/constants');
 const membershipService = require('../src/services/membership.service');
 
-let mongoServer;
+let stopTestDb;
 let org;
 let ownerToken;
 let handlerToken;
@@ -46,8 +46,9 @@ const login = async (email, password) => {
 };
 
 test.before(async () => {
-  mongoServer = await MongoMemoryServer.create();
-  await mongoose.connect(mongoServer.getUri());
+  const { uri, stop } = await createTestDb();
+  stopTestDb = stop;
+  await mongoose.connect(uri);
   await Promise.all([User.init(), OrganizationMembership.init(), Counter.init()]);
 
   org = await Organization.create({
@@ -98,7 +99,7 @@ test.before(async () => {
 
 test.after(async () => {
   await mongoose.disconnect();
-  if (mongoServer) await mongoServer.stop();
+  if (stopTestDb) await stopTestDb();
 });
 
 test('counters are organization-owned: no branchId, departmentId or service', () => {
@@ -189,3 +190,5 @@ test('counter names stay unique per organization', async () => {
     .send({ name: 'Front Desk', category: 'Reception' });
   assert.equal(duplicate.status, 409, JSON.stringify(duplicate.body));
 });
+
+

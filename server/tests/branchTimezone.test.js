@@ -18,7 +18,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
 const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { createTestDb } = require('./db-helper');
 const app = require('../src/app');
 const User = require('../src/models/User');
 const { Organization } = require('../src/models/Organization');
@@ -33,7 +33,7 @@ const ALL_DAYS_OPEN = [0, 1, 2, 3, 4, 5, 6].map((dayOfWeek) => ({
   dayOfWeek, openTime: '09:00', closeTime: '17:00', isOpen: true,
 }));
 
-let mongoServer;
+let stopTestDb;
 let org;
 let kolkataBranch;
 let utcBranch;
@@ -57,8 +57,9 @@ const fixNow = (t, isoInstant) => {
 };
 
 test.before(async () => {
-  mongoServer = await MongoMemoryServer.create();
-  await mongoose.connect(mongoServer.getUri());
+  const { uri, stop } = await createTestDb();
+  stopTestDb = stop;
+  await mongoose.connect(uri);
   await Promise.all([User.init(), Branch.init()]);
 
   org = await Organization.create({ name: 'TZ Org', slug: 'tz-org', industryType: 'HEALTHCARE' });
@@ -108,7 +109,7 @@ test.before(async () => {
 
 test.after(async () => {
   await mongoose.disconnect();
-  if (mongoServer) await mongoServer.stop();
+  if (stopTestDb) await stopTestDb();
 });
 
 test('BUG-08: invalid branch timezone is rejected on create and update', async () => {
@@ -220,3 +221,5 @@ test('BUG-08: appointment slots and check-in use branch-local wall time', async 
   assert.equal(checkedIn.queueEntry.date, '2026-01-02');
   assert.equal(checkedIn.appointment.status, 'IN_QUEUE');
 });
+
+

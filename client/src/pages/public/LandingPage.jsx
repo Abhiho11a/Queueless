@@ -8,8 +8,6 @@ import {
   Building2,
   ChevronRight,
   LayoutDashboard,
-  LineChart,
-  MapPin,
   Menu,
   MonitorSmartphone,
   Radio,
@@ -59,23 +57,6 @@ function TicketIcon(props) {
       <path d="M13 5v2" /><path d="M13 17v2" /><path d="M13 11v2" />
     </svg>
   );
-}
-
-function useCounter(target, duration = 1200) {
-  const [value, setValue] = useState(0);
-  useEffect(() => {
-    let start = null;
-    let raf;
-    const step = (ts) => {
-      if (!start) start = ts;
-      const p = Math.min((ts - start) / duration, 1);
-      setValue(Math.floor(p * target));
-      if (p < 1) raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  }, [target, duration]);
-  return value;
 }
 
 function QueuePreview() {
@@ -163,8 +144,6 @@ function QueuePreview() {
 export default function LandingPage() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const trustOrgs = useCounter(3);
-  const trustCounters = useCounter(12);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 10);

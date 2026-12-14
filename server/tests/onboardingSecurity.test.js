@@ -2,7 +2,7 @@ const { describe, it, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
 const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { createTestDb } = require('./db-helper');
 
 const app = require('../src/app');
 const User = require('../src/models/User');
@@ -16,16 +16,17 @@ const { ROLES, MEMBERSHIP_ROLES, MEMBERSHIP_STATUS, ORGANIZATION_LIFECYCLE } = r
 const { permissionsForMembershipRole, PERMISSIONS } = require('../src/policies/permissions');
 
 describe('Organization-owner onboarding security & lifecycle regressions', () => {
-  let mongoServer;
+  let stopTestDb;
 
   before(async () => {
-    mongoServer = await MongoMemoryServer.create();
-    await mongoose.connect(mongoServer.getUri());
+    const { uri, stop } = await createTestDb();
+  stopTestDb = stop;
+  await mongoose.connect(uri);
   });
 
   after(async () => {
     await mongoose.disconnect();
-    if (mongoServer) await mongoServer.stop();
+    if (stopTestDb) await stopTestDb();
   });
 
   beforeEach(async () => {
@@ -421,3 +422,5 @@ describe('Organization-owner onboarding security & lifecycle regressions', () =>
     }
   });
 });
+
+

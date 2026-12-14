@@ -12,16 +12,17 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
 const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { createTestDb } = require('./db-helper');
 const app = require('../src/app');
 const { Organization } = require('../src/models/Organization');
 const { escapeRegExp, parseDirectoryPagination } = require('../src/services/organization.service');
 
-let mongoServer;
+let stopTestDb;
 
 test.before(async () => {
-  mongoServer = await MongoMemoryServer.create();
-  await mongoose.connect(mongoServer.getUri());
+  const { uri, stop } = await createTestDb();
+  stopTestDb = stop;
+  await mongoose.connect(uri);
 
   await Organization.create([
     { name: 'A.B Graphics', slug: 'a-b-graphics', industryType: 'RETAIL', status: 'ACTIVE' },
@@ -34,7 +35,7 @@ test.before(async () => {
 
 test.after(async () => {
   await mongoose.disconnect();
-  if (mongoServer) await mongoServer.stop();
+  if (stopTestDb) await stopTestDb();
 });
 
 test('BUG-09 unit: search terms are escaped to literal text', () => {
@@ -104,3 +105,5 @@ test('BUG-09: legitimate discovery still works (search, industry, pagination, vi
   assert.equal(slugs.includes('onboarding-co'), true, 'onboarding orgs remain discoverable');
   assert.equal(allRes.body.data.pagination.total, 4);
 });
+
+

@@ -1,0 +1,335 @@
+name: QueueLess CI
+
+on:
+  push:
+    branches: [main, fix/mongoose-9-security-remediation]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  # Node.js version aligned with Render production runtime (server/.node-version = 22.12.0)
+  NODE_VERSION: '22.x'
+  # Test-only environment. Never production values.
+  NODE_ENV: test
+  JWT_SECRET: 'ci_test_jwt_secret_queueless_not_for_production_do_not_use_in_production'
+  MEMBERSHIP_AUTH_MODE: ENFORCED
+  INVITATION_PREVIEW_ENABLED: 'false'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ── Job 1: Backend Regression ──────────────────────────────────────────
+  backend:
+    name: Backend Regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      # No dedicated MongoDB service needed: tests use MongoMemoryServer
+      # which spawns its own mongod on Linux (no Windows Application Control).
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: server/package-lock.json
+
+      - name: Install server dependencies
+        working-directory: ./server
+        run: npm ci
+
+      - name: Run backend test suite
+        working-directory: ./server
+        run: npm test
+
+      - name: Generate backend coverage report
+        working-directory: ./server
+        run: |
+          npx c8 report --reporter=text --reporter=lcov --report-dir=coverage || true
+        continue-on-error: true
+
+      - name: Upload backend test evidence
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-test-log
+          path: |
+            /tmp/ql_backend_*.log
+          retention-days: 7
+
+  # ── Job 2: Frontend Quality ────────────────────────────────────────────
+  frontend:
+    name: Frontend Quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: client/package-lock.json
+
+      - name: Install client dependencies
+        working-directory: ./client
+        run: npm ci
+
+      - name: Run frontend lint
+        working-directory: ./client
+        run: npm run lint
+
+      - name: Run Vitest component tests
+        working-directory: ./client
+        run: npm run test:unit
+
+      - name: Generate frontend coverage report
+        working-directory: ./client
+        run: |
+          npx vitest run --coverage.reporter=text --coverage.reporter=lcov --coverage.reportDir=coverage || true
+        continue-on-error: true
+
+      - name: Run production build (test configuration)
+        working-directory: ./client
+        env:
+          NODE_ENV: production
+          VITE_API_URL: https://queueless-ci-test.onrender.com
+          VITE_SOCKET_URL: https://queueless-ci-test.onrender.com
+        run: npm run build
+
+      - name: Upload frontend evidence
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frontend-quality
+          path: |
+            client/coverage/**
+            client/dist/**
+          retention-days: 7
+
+  # ── Job 3: Dependency Security ─────────────────────────────────────────
+  dependency-security:
+    name: Dependency Security
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install client dependencies
+        working-directory: ./client
+        run: npm ci
+
+      - name: Install server dependencies
+        working-directory: ./server
+        run: npm ci
+
+      - name: Run client dependency audit
+        working-directory: ./client
+        id: client-audit
+        run: |
+          npm audit --json > /tmp/ql_audit_client.json || true
+          cat /tmp/ql_audit_client.json
+
+      - name: Run server production dependency audit
+        working-directory: ./server
+        id: server-prod-audit
+        run: |
+          npm audit --omit=dev --json > /tmp/ql_audit_server_prod.json || true
+          cat /tmp/ql_audit_server_prod.json
+
+      - name: Run server full dependency audit
+        working-directory: ./server
+        id: server-full-audit
+        run: |
+          npm audit --json > /tmp/ql_audit_server_full.json || true
+          cat /tmp/ql_audit_server_full.json
+
+      - name: Security gate — fail on critical production vulnerabilities
+        working-directory: ./server
+        run: |
+          CRITICAL=$(node -e "const j=require('/tmp/ql_audit_server_prod.json'); console.log(j.metadata?.vulnerabilities?.critical || 0)")
+          echo "Critical production vulnerabilities: $CRITICAL"
+          if [ "$CRITICAL" -gt 0 ]; then
+            echo "FAIL: Unresolved critical production dependency vulnerabilities remain."
+            exit 1
+          fi
+
+      - name: Save raw audit reports
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dependency-audit-reports
+          path: |
+            /tmp/ql_audit_*.json
+          retention-days: 7
+
+  # ── Job 4: Browser E2E ─────────────────────────────────────────────────
+  e2e:
+    name: Browser E2E (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: |
+            client/package-lock.json
+            server/package-lock.json
+
+      - name: Install Playwright system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libgbm1 libgtk-3-0 libxss1 libxtst6 xvfb
+
+      - name: Install client dependencies
+        working-directory: ./client
+        run: npm ci
+
+      - name: Install server dependencies
+        working-directory: ./server
+        run: npm ci
+
+      - name: Install Playwright browsers (${{ matrix.browser }})
+        working-directory: ./client
+        run: npx playwright install ${{ matrix.browser }} --with-deps
+
+      - name: Run Playwright E2E suite (${{ matrix.browser }})
+        working-directory: ./client
+        env:
+          NODE_ENV: test
+          PORT: 5055
+          JWT_SECRET: ${{ env.JWT_SECRET }}
+          MEMBERSHIP_AUTH_MODE: ENFORCED
+          INVITATION_PREVIEW_ENABLED: 'false'
+        run: npx playwright test -c e2e/playwright.config.js --project=${{ matrix.browser }}
+
+      - name: Upload Playwright report (${{ matrix.browser }})
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report-${{ matrix.browser }}
+          path: |
+            client/playwright-report/**
+            client/test-results/**
+          retention-days: 7
+
+  # ── Job 5: Accessibility ───────────────────────────────────────────────
+  accessibility:
+    name: Accessibility (axe-core)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: [frontend]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: client/package-lock.json
+
+      - name: Install client dependencies
+        working-directory: ./client
+        run: npm ci
+
+      - name: Install Playwright system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libgbm1 libgtk-3-0 libxss1 libxtst6 xvfb
+
+      - name: Install Playwright Chromium for accessibility scans
+        working-directory: ./client
+        run: npx playwright install chromium --with-deps
+
+      - name: Run axe-core accessibility tests
+        working-directory: ./client
+        env:
+          NODE_ENV: test
+          PORT: 5055
+          JWT_SECRET: ${{ env.JWT_SECRET }}
+          MEMBERSHIP_AUTH_MODE: ENFORCED
+          INVITATION_PREVIEW_ENABLED: 'false'
+        run: npx playwright test -c e2e/playwright.config.js accessibility.e2e.spec.js --project=chromium
+
+      - name: Upload accessibility evidence
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: accessibility-evidence
+          path: |
+            client/test-results/**
+          retention-days: 7
+
+  # ── Job 6: Deployment Configuration Validation ─────────────────────────
+  deployment:
+    name: Deployment Configuration
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: server/package-lock.json
+
+      - name: Install server dependencies
+        working-directory: ./server
+        run: npm ci
+
+      - name: Validate deployment configuration (static, no production secrets)
+        working-directory: ./server
+        env:
+          NODE_ENV: production
+          # Synthetic test values — never production credentials
+          MONGODB_URI: 'mongodb+srv://ci-test-user:ci-test-pass@ci-test-cluster.example.net/queueless_test?retryWrites=true&w=majority'
+          JWT_SECRET: ${{ env.JWT_SECRET }}
+          CLIENT_URL: 'https://queueless-ci-test.netlify.app'
+          CORS_ORIGIN: 'https://queueless-ci-test.netlify.app'
+        run: node scripts/validateDeploymentConfig.js
+
+  # ── Final CI status gate ───────────────────────────────────────────────
+  ci-status:
+    name: CI Status Gate
+    needs: [backend, frontend, dependency-security, e2e, accessibility, deployment]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Report CI status
+        run: |
+          echo "All required CI jobs completed:"
+          echo "  backend: ${{ needs.backend.result }}"
+          echo "  frontend: ${{ needs.frontend.result }}"
+          echo "  dependency-security: ${{ needs.dependency-security.result }}"
+          echo "  e2e: ${{ needs.e2e.result }}"
+          echo "  accessibility: ${{ needs.accessibility.result }}"
+          echo "  deployment: ${{ needs.deployment.result }}"

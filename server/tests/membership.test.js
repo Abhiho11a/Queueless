@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { createTestDb } = require('./db-helper');
 
 const { Organization } = require('../src/models/Organization');
 const Branch = require('../src/models/Branch');
@@ -22,7 +22,7 @@ const {
   INVITATION_STATUS,
 } = require('../src/constants');
 
-let mongoServer;
+let stopTestDb;
 let org;
 let org2;
 let branch;
@@ -37,8 +37,9 @@ let counterOtherBranch; // counter under branchOther
 const isDuplicateKey = (err) => err && err.code === 11000;
 
 test.before(async () => {
-  mongoServer = await MongoMemoryServer.create();
-  await mongoose.connect(mongoServer.getUri());
+  const { uri, stop } = await createTestDb();
+  stopTestDb = stop;
+  await mongoose.connect(uri);
 
   // Build indexes explicitly. Unique/partial-unique constraints (e.g. the
   // one-active-owner rule) are enforced by MongoDB indexes, and Mongoose builds
@@ -83,7 +84,7 @@ test.before(async () => {
 
 test.after(async () => {
   await mongoose.disconnect();
-  if (mongoServer) await mongoServer.stop();
+  if (stopTestDb) await stopTestDb();
 });
 
 // ========================================================================
@@ -594,3 +595,5 @@ test('membership operations do not mutate or migrate Organization records', asyn
   assert.deepEqual(after, before); // untouched
   assert.ok(!('lifecycleState' in after));
 });
+
+

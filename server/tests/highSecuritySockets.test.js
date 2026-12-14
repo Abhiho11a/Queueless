@@ -19,7 +19,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('http');
 const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { createTestDb } = require('./db-helper');
 const { io: Client } = require('socket.io-client');
 const request = require('supertest');
 const app = require('../src/app');
@@ -53,7 +53,7 @@ const SECRET_PHONE = '+91-98765-43210';
 const SECRET_EMAIL = 'alice.secret@example.com';
 const SECRET_NOTES = 'private medical note xyz';
 
-let mongoServer;
+let stopTestDb;
 let httpServer;
 let io;
 let baseUrl;
@@ -114,8 +114,9 @@ const assertNoPii = (payload, label) => {
 };
 
 test.before(async () => {
-  mongoServer = await MongoMemoryServer.create();
-  await mongoose.connect(mongoServer.getUri());
+  const { uri, stop } = await createTestDb();
+  stopTestDb = stop;
+  await mongoose.connect(uri);
   await Promise.all([
     User.init(),
     OrganizationMembership.init(),
@@ -197,7 +198,7 @@ test.after(async () => {
     httpServer = null;
   }
   await mongoose.disconnect();
-  if (mongoServer) await mongoServer.stop();
+  if (stopTestDb) await stopTestDb();
 });
 
 test('BUG-03 unit: public DTO excludes all customer PII and token hashes', () => {
@@ -293,3 +294,5 @@ test('BUG-05: malformed join_room payloads are rejected, server stays alive', as
   const joined = await joinRoom(client, `service:${serviceA._id}`);
   assert.equal(joined.ok, true, JSON.stringify(joined));
 });
+
+

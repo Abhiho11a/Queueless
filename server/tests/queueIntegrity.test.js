@@ -10,7 +10,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
 const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { createTestDb } = require('./db-helper');
 const app = require('../src/app');
 const User = require('../src/models/User');
 const { Organization } = require('../src/models/Organization');
@@ -24,7 +24,7 @@ const { ROLES } = require('../src/constants');
 
 const todayStr = () => new Date().toISOString().split('T')[0];
 
-let mongoServer;
+let stopTestDb;
 let org;
 let branch;
 let inactiveBranch;
@@ -58,8 +58,9 @@ let phoneCounter = 9400000000;
 const nextPhone = () => String(++phoneCounter);
 
 test.before(async () => {
-  mongoServer = await MongoMemoryServer.create();
-  await mongoose.connect(mongoServer.getUri());
+  const { uri, stop } = await createTestDb();
+  stopTestDb = stop;
+  await mongoose.connect(uri);
   await Promise.all([User.init(), Branch.init(), Service.init(), Department.init(), Counter.init(), Queue.init(), QueueEntry.init()]);
 
   org = await Organization.create({ name: 'Queue Integrity Org', slug: 'qi-org', industryType: 'RETAIL' });
@@ -116,7 +117,7 @@ test.before(async () => {
 
 test.after(async () => {
   await mongoose.disconnect();
-  if (mongoServer) await mongoServer.stop();
+  if (stopTestDb) await stopTestDb();
 });
 
 // ── BUG-10: capacity claim is atomic ──────────────────────────────────────
@@ -347,3 +348,5 @@ test('BUG-24: tracking and recall survive service deletion', async () => {
     .set('Authorization', `Bearer ${staffToken}`);
   assert.equal(recalled.status, 409, JSON.stringify(recalled.body));
 });
+
+

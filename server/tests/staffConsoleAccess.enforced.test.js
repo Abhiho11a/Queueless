@@ -11,7 +11,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
 const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { createTestDb } = require('./db-helper');
 const app = require('../src/app');
 const User = require('../src/models/User');
 const { Organization } = require('../src/models/Organization');
@@ -27,7 +27,7 @@ const {
   ROLES,
 } = require('../src/constants');
 
-let mongoServer;
+let stopTestDb;
 let ownerToken;
 let branchA;
 let serviceA;
@@ -40,8 +40,9 @@ const login = async (email, password = 'Password123!') => {
 };
 
 test.before(async () => {
-  mongoServer = await MongoMemoryServer.create();
-  await mongoose.connect(mongoServer.getUri());
+  const { uri, stop } = await createTestDb();
+  stopTestDb = stop;
+  await mongoose.connect(uri);
   await Promise.all([User.init(), OrganizationMembership.init(), BranchAssignment.init()]);
 
   const org = await Organization.create({ name: 'Enforced Staff Org', slug: 'enforced-staff-org', industryType: 'RETAIL' });
@@ -69,7 +70,7 @@ test.before(async () => {
 
 test.after(async () => {
   await mongoose.disconnect();
-  if (mongoServer) await mongoServer.stop();
+  if (stopTestDb) await stopTestDb();
 });
 
 test('BUG-07 ENFORCED: created staff can log in and operate their assigned counter', async () => {
@@ -105,3 +106,5 @@ test('BUG-07 ENFORCED: created staff can log in and operate their assigned count
   assert.equal(callNext.status, 200, JSON.stringify(callNext.body));
   assert.equal(callNext.body.data.entry.status, 'CALLED');
 });
+
+

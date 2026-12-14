@@ -17,21 +17,22 @@ const fs = require('node:fs');
 const path = require('node:path');
 const bcrypt = require('bcryptjs');
 const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { createTestDb } = require('./db-helper');
 
-let mongoServer;
+let stopTestDb;
 let seedDemoData;
 let assertSeedAllowed;
 
 test.before(async () => {
-  mongoServer = await MongoMemoryServer.create();
-  process.env.MONGODB_URI = mongoServer.getUri();
+  const { uri, stop } = await createTestDb({ dbName: 'queueless_seed_hardening' });
+  stopTestDb = stop;
+  process.env.MONGODB_URI = uri;
   ({ seedDemoData, assertSeedAllowed } = require('../seedData'));
 });
 
 test.after(async () => {
   await mongoose.disconnect();
-  if (mongoServer) await mongoServer.stop();
+  if (stopTestDb) await stopTestDb();
 });
 
 test('assertSeedAllowed refuses production by default', () => {
@@ -77,3 +78,4 @@ test('seed creates demo accounts with the configured password and forces rotatio
   const legacySuperAdmin = await User.findOne({ email: 'root@queueless.com' });
   assert.equal(legacySuperAdmin, null, 'seed must not create a known-credential Super Admin');
 });
+

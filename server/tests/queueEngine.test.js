@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
 const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { createTestDb } = require('./db-helper');
 const app = require('../src/app');
 const User = require('../src/models/User');
 const { Organization } = require('../src/models/Organization');
@@ -13,7 +13,7 @@ const Counter = require('../src/models/Counter');
 const { QueueEntry, QUEUE_ENTRY_STATUS } = require('../src/models/QueueEntry');
 const { ROLES } = require('../src/constants');
 
-let mongoServer;
+let stopTestDb;
 let staffToken;
 let org;
 let branch;
@@ -24,8 +24,8 @@ let ticket1;
 let ticket2;
 
 test.before(async () => {
-  mongoServer = await MongoMemoryServer.create();
-  const uri = mongoServer.getUri();
+  const { uri, stop } = await createTestDb();
+  stopTestDb = stop;
   await mongoose.connect(uri);
 
   // Create organization, branch, dept, service, counter
@@ -83,7 +83,7 @@ test.before(async () => {
 
 test.after(async () => {
   await mongoose.disconnect();
-  await mongoServer.stop();
+  if (stopTestDb) await stopTestDb();
 });
 
 test('POST /api/queues/join - issues sequential, race-free tokens', async () => {
@@ -153,3 +153,5 @@ test('PATCH /api/queues/entries/:id/status - state machine transition engine', a
   assert.equal(res3.status, 400);
   assert.equal(res3.body.success, false);
 });
+
+

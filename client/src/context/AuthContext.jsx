@@ -119,7 +119,7 @@ export const AuthProvider = ({ children }) => {
     if (currentToken) {
       void api.post('/auth/logout', {}, {
         headers: { Authorization: `Bearer ${currentToken}` },
-      }).catch(() => {});
+      }).catch(() => { });
     }
     saveAuth(null, null);
     localStorage.removeItem('queueless_tenant_id');

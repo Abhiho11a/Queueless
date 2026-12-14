@@ -19,7 +19,7 @@ const assert = require('node:assert/strict');
 const http = require('http');
 const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { createTestDb } = require('./db-helper');
 const { io: Client } = require('socket.io-client');
 const config = require('../src/config/environment');
 const User = require('../src/models/User');
@@ -41,7 +41,7 @@ const {
   ROLES,
 } = require('../src/constants');
 
-let mongoServer;
+let stopTestDb;
 let httpServer;
 let io;
 let baseUrl;
@@ -154,8 +154,9 @@ const waitForEvent = (socket, event, timeoutMs) =>
   });
 
 test.before(async () => {
-  mongoServer = await MongoMemoryServer.create();
-  await mongoose.connect(mongoServer.getUri());
+  const { uri, stop } = await createTestDb();
+  stopTestDb = stop;
+  await mongoose.connect(uri);
   await Promise.all([User.init(), Organization.init(), OrganizationMembership.init(), BranchAssignment.init(), Service.init(), Counter.init(), Branch.init(), Department.init()]);
 
   orgA = await Organization.create({ name: 'Org A Hospital', slug: 'org-a', industryType: 'HEALTHCARE' });
@@ -275,10 +276,10 @@ test.after(async () => {
 
   await attemptCleanup(() => mongoose.disconnect());
 
-  if (mongoServer) {
-    const serverToStop = mongoServer;
-    mongoServer = null;
-    await attemptCleanup(() => serverToStop.stop());
+  if (stopTestDb) {
+    const serverToStop = stopTestDb;
+    stopTestDb = null;
+    await attemptCleanup(() => serverToStop());
   }
 
   global.__socketFixture = null;
@@ -715,3 +716,4 @@ test('Socket.IO: connection without Origin header is still permitted (native cli
   assert.ok(s.id);
   s.disconnect();
 });
+

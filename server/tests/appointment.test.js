@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
 const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { createTestDb } = require('./db-helper');
 const app = require('../src/app');
 const User = require('../src/models/User');
 const { Organization } = require('../src/models/Organization');
@@ -19,7 +19,7 @@ const BranchAssignment = require('../src/models/BranchAssignment');
 const { ROLES, MEMBERSHIP_ROLES, MEMBERSHIP_STATUS } = require('../src/constants');
 const queueService = require('../src/services/queue.service');
 
-let mongoServer;
+let stopTestDb;
 let org;
 let branch;
 let department;
@@ -61,8 +61,9 @@ const book = (token, appointmentDate, startTime = '09:00', endTime = '09:30') =>
     });
 
 test.before(async () => {
-  mongoServer = await MongoMemoryServer.create();
-  await mongoose.connect(mongoServer.getUri());
+  const { uri, stop } = await createTestDb();
+  stopTestDb = stop;
+  await mongoose.connect(uri);
   await Promise.all([
     Appointment.init(),
     SlotReservation.init(),
@@ -196,7 +197,7 @@ test.beforeEach(async () => {
 
 test.after(async () => {
   await mongoose.disconnect();
-  await mongoServer.stop();
+  if (stopTestDb) await stopTestDb();
 });
 
 test('GET /api/appointments/slots uses branch hours and reports availability', async () => {

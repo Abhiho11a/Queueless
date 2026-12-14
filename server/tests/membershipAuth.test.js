@@ -18,7 +18,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
 const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { createTestDb } = require('./db-helper');
 const app = require('../src/app');
 const User = require('../src/models/User');
 const { Organization } = require('../src/models/Organization');
@@ -38,7 +38,7 @@ const {
   ROLES,
 } = require('../src/constants');
 
-let mongoServer;
+let stopTestDb;
 
 // ── Fixtures ──────────────────────────────────────────────────────────────
 let orgA;
@@ -84,8 +84,9 @@ const makeUser = async ({ name, email, role, organizationId = null }) => {
 };
 
 test.before(async () => {
-  mongoServer = await MongoMemoryServer.create();
-  await mongoose.connect(mongoServer.getUri());
+  const { uri, stop } = await createTestDb();
+  stopTestDb = stop;
+  await mongoose.connect(uri);
 
   await User.init();
   await OrganizationMembership.init();
@@ -174,7 +175,7 @@ test.before(async () => {
 
 test.after(async () => {
   await mongoose.disconnect();
-  if (mongoServer) await mongoServer.stop();
+  if (stopTestDb) await stopTestDb();
 });
 
 // ─── 1. Workspace / membership endpoints ──────────────────────────────────
@@ -563,3 +564,5 @@ test('ticket room allowed for owning customer', async () => {
   const otherSocket = fakeSocket({ userId: 'someoneelse', userRole: ROLES.CUSTOMER });
   assert.equal(await canJoinRoom(otherSocket, `ticket:${entryId}`), false);
 });
+
+

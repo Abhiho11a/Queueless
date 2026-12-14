@@ -14,7 +14,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
 const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { createTestDb } = require('./db-helper');
 const app = require('../src/app');
 const User = require('../src/models/User');
 const { Organization } = require('../src/models/Organization');
@@ -31,7 +31,7 @@ const {
   ROLES,
 } = require('../src/constants');
 
-let mongoServer;
+let stopTestDb;
 let orgA;
 let orgB;
 let orgNoBranch;
@@ -48,8 +48,9 @@ const login = async (email, password = 'Password123!') => {
 };
 
 test.before(async () => {
-  mongoServer = await MongoMemoryServer.create();
-  await mongoose.connect(mongoServer.getUri());
+  const { uri, stop } = await createTestDb();
+  stopTestDb = stop;
+  await mongoose.connect(uri);
   await Promise.all([User.init(), OrganizationMembership.init(), BranchAssignment.init()]);
 
   orgA = await Organization.create({ name: 'Staff Org A', slug: 'staff-org-a', industryType: 'RETAIL' });
@@ -83,7 +84,7 @@ test.before(async () => {
 
 test.after(async () => {
   await mongoose.disconnect();
-  if (mongoServer) await mongoServer.stop();
+  if (stopTestDb) await stopTestDb();
 });
 
 test('BUG-07: admin-created staff gets ACTIVE membership + branch assignment', async () => {
@@ -186,3 +187,5 @@ test('BUG-07: duplicate staff email is rejected with 409', async () => {
 
   assert.equal(res.status, 409, JSON.stringify(res.body));
 });
+
+

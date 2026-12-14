@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
 const path = require('node:path');
 const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { createTestDb } = require('./db-helper');
 
 const {
   redactUri,
@@ -16,18 +16,17 @@ const {
 const SCRIPT_PATH = path.resolve(__dirname, '../scripts/deployIndexes.js');
 
 describe('deployIndexes.js safety & verification', () => {
-  let mongod;
-  let uri;
+  let stopTestDb;
 
   before(async () => {
-    mongod = await MongoMemoryServer.create();
-    uri = mongod.getUri('queueless_idx_test');
+    const { uri, stop } = await createTestDb({ dbName: 'queueless_idx_test' });
+    stopTestDb = stop;
     await mongoose.connect(uri);
   });
 
   after(async () => {
     await mongoose.disconnect();
-    if (mongod) await mongod.stop();
+    if (stopTestDb) await stopTestDb();
   });
 
   beforeEach(async () => {
@@ -154,3 +153,4 @@ describe('deployIndexes.js safety & verification', () => {
     assert.equal(res.duplicates[0].count, 2);
   });
 });
+

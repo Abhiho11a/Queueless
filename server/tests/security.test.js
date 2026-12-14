@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
 const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { createTestDb } = require('./db-helper');
 const app = require('../src/app');
 const User = require('../src/models/User');
 const { Organization } = require('../src/models/Organization');
@@ -15,7 +15,7 @@ const { Appointment, APPOINTMENT_STATUS } = require('../src/models/Appointment')
 const SlotReservation = require('../src/models/SlotReservation');
 const { ROLES } = require('../src/constants');
 
-let mongoServer;
+let stopTestDb;
 let org;
 let branch;
 let dept;
@@ -55,8 +55,9 @@ const makeCustomer = async (email) => {
 };
 
 test.before(async () => {
-  mongoServer = await MongoMemoryServer.create();
-  await mongoose.connect(mongoServer.getUri());
+  const { uri, stop } = await createTestDb();
+  stopTestDb = stop;
+  await mongoose.connect(uri);
 
   org = await Organization.create({
     name: 'Security Test Hospital',
@@ -119,7 +120,7 @@ test.before(async () => {
 
 test.after(async () => {
   await mongoose.disconnect();
-  if (mongoServer) await mongoServer.stop();
+  if (stopTestDb) await stopTestDb();
 });
 
 // ─── 1. Rate limiting (general API) ───────────────────────────────────────
@@ -602,3 +603,5 @@ test('separate services maintain independent slot capacity via HTTP', async () =
   assert.equal(a2.status, 409);
   assert.equal(b2.status, 409);
 });
+
+

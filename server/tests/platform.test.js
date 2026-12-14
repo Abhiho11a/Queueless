@@ -19,7 +19,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
 const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { createTestDb } = require('./db-helper');
 const app = require('../src/app');
 const User = require('../src/models/User');
 const { Organization } = require('../src/models/Organization');
@@ -28,7 +28,7 @@ const AuditLog = require('../src/models/AuditLog');
 const auditService = require('../src/services/audit.service');
 const { ROLES, AUDIT_ACTIONS, ORGANIZATION_LIFECYCLE } = require('../src/constants');
 
-let mongoServer;
+let stopTestDb;
 
 const makeUser = async ({ name, email, role = ROLES.CUSTOMER }) =>
   User.create({ name, email, password: 'Password123!', phone: '9000000000', role });
@@ -45,8 +45,9 @@ let orgPending;
 let ownerInvitation;
 
 test.before(async () => {
-  mongoServer = await MongoMemoryServer.create();
-  await mongoose.connect(mongoServer.getUri());
+  const { uri, stop } = await createTestDb();
+  stopTestDb = stop;
+  await mongoose.connect(uri);
   await User.init();
   await OrganizationInvitation.init();
   await AuditLog.init();
@@ -84,7 +85,7 @@ test.before(async () => {
 
 test.after(async () => {
   await mongoose.disconnect();
-  if (mongoServer) await mongoServer.stop();
+  if (stopTestDb) await stopTestDb();
 });
 
 // ── Authorization ─────────────────────────────────────────────────────────
@@ -238,3 +239,5 @@ test('GET /api/super-admin/audits filters by action and organization', async () 
   assert.equal(res.status, 200);
   assert.ok(res.body.data.items.every((a) => a.action === AUDIT_ACTIONS.ORGANIZATION_CREATED));
 });
+
+

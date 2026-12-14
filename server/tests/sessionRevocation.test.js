@@ -20,7 +20,7 @@ const assert = require('node:assert/strict');
 const http = require('http');
 const request = require('supertest');
 const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { createTestDb } = require('./db-helper');
 const { io: Client } = require('socket.io-client');
 const app = require('../src/app');
 const User = require('../src/models/User');
@@ -34,7 +34,7 @@ const {
   ROLES,
 } = require('../src/constants');
 
-let mongoServer;
+let stopTestDb;
 let httpServer;
 let io;
 let baseUrl;
@@ -52,8 +52,9 @@ const me = (token) =>
   request(app).get('/api/auth/me').set('Authorization', `Bearer ${token}`);
 
 test.before(async () => {
-  mongoServer = await MongoMemoryServer.create();
-  await mongoose.connect(mongoServer.getUri());
+  const { uri, stop } = await createTestDb();
+  stopTestDb = stop;
+  await mongoose.connect(uri);
   await Promise.all([User.init(), OrganizationMembership.init()]);
 
   orgA = await Organization.create({ name: 'Revocation Org', slug: 'revoke-org', industryType: 'RETAIL' });
@@ -91,7 +92,7 @@ test.after(async () => {
     httpServer = null;
   }
   await mongoose.disconnect();
-  if (mongoServer) await mongoServer.stop();
+  if (stopTestDb) await stopTestDb();
 });
 
 test('BUG-06: password change revokes other-device and pre-change tokens', async () => {
@@ -216,3 +217,5 @@ test('BUG-06: workspace token minted before a password change is rejected after'
     .set('x-workspace', wsResAfter.body.data.workspaceToken);
   assert.equal(departmentsAfter.status, 200, JSON.stringify(departmentsAfter.body));
 });
+
+

@@ -20,14 +20,14 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
 const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { createTestDb } = require('./db-helper');
 const app = require('../src/app');
 const User = require('../src/models/User');
 const OrganizationMembership = require('../src/models/OrganizationMembership');
 const BranchAssignment = require('../src/models/BranchAssignment');
 const { ROLES, MEMBERSHIP_ROLES, MEMBERSHIP_STATUS, MANAGER_SCOPE, ORGANIZATION_LIFECYCLE } = require('../src/constants');
 
-let mongoServer;
+let stopTestDb;
 let orgId;
 let branchA;
 let branchB;
@@ -51,8 +51,9 @@ const login = async (email) => {
 };
 
 test.before(async () => {
-  mongoServer = await MongoMemoryServer.create();
-  await mongoose.connect(mongoServer.getUri());
+  const { uri, stop } = await createTestDb();
+  stopTestDb = stop;
+  await mongoose.connect(uri);
   await User.init();
 
   await makeUser({ name: 'Super Admin', email: 'a6-super@qa.com', role: ROLES.SUPER_ADMIN });
@@ -146,7 +147,7 @@ test.before(async () => {
 
 test.after(async () => {
   await mongoose.disconnect();
-  if (mongoServer) await mongoServer.stop();
+  if (stopTestDb) await stopTestDb();
 });
 
 // ── Owner: create/list ────────────────────────────────────────────────────
