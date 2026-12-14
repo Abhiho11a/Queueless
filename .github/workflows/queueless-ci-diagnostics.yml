@@ -113,8 +113,17 @@ jobs:
           TEST_MONGODB_REPLSET_URI: ${{ env.TEST_MONGODB_REPLSET_URI }}
           TEST_MONGODB_STANDALONE_URI: ${{ env.TEST_MONGODB_STANDALONE_URI }}
         run: |
+          set +e
           set -o pipefail
           node scripts/ci-db-smoke.cjs 2>&1 | tee /tmp/ql_diag_stage4.log
+          statuses=("${PIPESTATUS[@]}")
+          node_status="${statuses[0]}"
+          tee_status="${statuses[1]}"
+          echo "NODE_EXIT_CODE=${node_status}"
+          echo "TEE_EXIT_CODE=${tee_status}"
+          if [ "$tee_status" -ne 0 ]; then exit "$tee_status"; fi
+          if [ "$node_status" -ne 0 ]; then exit "$node_status"; fi
+          exit 0
 
       - name: Stage 4b - DB helper regression
         working-directory: ./server

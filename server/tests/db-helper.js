@@ -81,7 +81,11 @@ async function verifyTopology(uri, expectedTopology) {
     }
     return { setName: hello.setName || null, isWritablePrimary: Boolean(hello.isWritablePrimary || hello.ismaster) };
   } finally {
-    await conn.close();
+    try {
+      await conn.close(true);
+    } catch {
+      try { await conn.destroy(); } catch { /* ignore cleanup error */ }
+    }
   }
 }
 const TEST_DB_MODES = Object.freeze({

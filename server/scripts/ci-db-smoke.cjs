@@ -98,6 +98,16 @@ async function main() {
   await db.stop();
   console.log('[smoke] disconnected');
   console.log('[smoke] durationMs=' + (Date.now() - started));
+
+  // Diagnostic: surface any handles keeping the process alive (do NOT force-exit).
+  const handles = process._getActiveHandles().map((h) => {
+    const name = h && h.constructor ? h.constructor.name : typeof h;
+    const fd = (h && typeof h.fd === 'number') ? h.fd : undefined;
+    return fd === undefined ? name : `${name}(fd=${fd})`;
+  });
+  const reqs = process._getActiveRequests().map((r) => (r && r.constructor ? r.constructor.name : typeof r));
+  console.log('[smoke] activeHandles=' + JSON.stringify(handles));
+  console.log('[smoke] activeRequests=' + JSON.stringify(reqs));
   console.log('[smoke] PASS');
 }
 
