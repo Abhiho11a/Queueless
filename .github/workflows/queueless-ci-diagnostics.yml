@@ -183,7 +183,8 @@ jobs:
           node ./scripts/ci-test-per-file.cjs invitation.test.js onboardingSecurity.test.js 2>&1 | tee /tmp/ql_diag_stage6c_inv.log
 
       - name: Stage 6c-B1 backend batch 1 (auth/assignments/counters)
-                if: success()
+        id: b1
+        if: success()
         working-directory: ./server
         timeout-minutes: 10
         env:
@@ -196,7 +197,8 @@ jobs:
           node ./scripts/ci-test-per-file.cjs analytics_qr.test.js appointment.test.js assignments.test.js auth.test.js branchTimezone.test.js configHardening.test.js counterOrgIndependence.test.js counterSelection.test.js dbHelper.test.js 2>&1 | tee /tmp/ql_diag_stage6c_b1.log
 
       - name: Stage 6c-B2 backend batch 2 (queue-authz/db/deploy/hierarchy)
-                if: success()
+        id: b2
+        if: success()
         working-directory: ./server
         timeout-minutes: 10
         env:
@@ -209,7 +211,8 @@ jobs:
           node ./scripts/ci-test-per-file.cjs criticalQueueAuthz.enforced.test.js criticalQueueAuthz.legacy.test.js dbLifecycle.test.js deployIndexes.test.js deploymentValidation.test.js directCounterModel.test.js health.test.js hierarchy.test.js 2>&1 | tee /tmp/ql_diag_stage6c_b2.log
 
       - name: Stage 6c-B3 backend batch 3 (security/membership/migration)
-                if: success()
+        id: b3
+        if: success()
         working-directory: ./server
         timeout-minutes: 10
         env:
@@ -222,7 +225,8 @@ jobs:
           node ./scripts/ci-test-per-file.cjs highSecurityQr.test.js highSecuritySockets.test.js mailer.test.js mediumSecurityBatchBCDE.test.js membership.test.js membershipAuth.test.js migration.test.js 2>&1 | tee /tmp/ql_diag_stage6c_b3.log
 
       - name: Stage 6c-B4 backend batch 4 (org/onboarding/platform)
-                if: success()
+        id: b4
+        if: success()
         working-directory: ./server
         timeout-minutes: 10
         env:
@@ -235,7 +239,8 @@ jobs:
           node ./scripts/ci-test-per-file.cjs migrationSafety.test.js operationalTime.test.js organization.test.js organizationDirectoryHardening.test.js orgLifecycle.test.js orgWorkspace.test.js platform.test.js 2>&1 | tee /tmp/ql_diag_stage6c_b4.log
 
       - name: Stage 6c-B5 backend batch 5 (queue/rate/security/session)
-                if: success()
+        id: b5
+        if: success()
         working-directory: ./server
         timeout-minutes: 10
         env:
@@ -248,7 +253,8 @@ jobs:
           node ./scripts/ci-test-per-file.cjs presence.test.js queueEngine.test.js queueIntegrity.test.js rateLimit.test.js reconcileAppointments.test.js security.test.js seedHardening.test.js sessionRevocation.test.js 2>&1 | tee /tmp/ql_diag_stage6c_b5.log
 
       - name: Stage 6c-B6 backend batch 6 (socket/staff-console/transaction)
-                if: success()
+        id: b6
+        if: success()
         working-directory: ./server
         timeout-minutes: 15
         env:
