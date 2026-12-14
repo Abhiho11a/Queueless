@@ -7,7 +7,7 @@
  * - Prints only sanitized evidence (no credentials).
  */
 const mongoose = require('mongoose');
-const { createTestDb } = require('../tests/db-helper');
+const { createTestReplSet } = require('../tests/db-helper');
 
 function maskUri(uri) {
   if (!uri) return '(none)';
@@ -22,7 +22,8 @@ async function main() {
   console.log('[smoke] TEST_DB_MODE=' + mode);
   console.log('[smoke] TEST_MONGODB_URI=' + (uriEnv ? maskUri(uriEnv) : '(unset)'));
 
-  const db = await createTestDb({ dbName: `ci_smoke_${Date.now()}` });
+  // Transaction smoke requires a replica-set-capable endpoint/helper.
+  const db = await createTestReplSet({ dbName: `ci_smoke_${Date.now()}` });
   if (mongoose.connection.readyState !== 1) {
     await mongoose.connect(db.uri, {
       serverSelectionTimeoutMS: 20000,

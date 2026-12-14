@@ -57,6 +57,33 @@ function assertSafeTestDbName(dbName) {
   }
 }
 
+async function verifyTopology(uri, expectedTopology) {
+  const conn = await mongoose.createConnection(uri, { serverSelectionTimeoutMS: 8000 }).asPromise();
+  try {
+    const hello = await conn.db.admin().command({ hello: 1 });
+    if (expectedTopology === 'standalone') {
+      if (hello.setName || hello.isreplicaset) {
+        throw new Error(
+          `[db-helper] Topology mismatch: expected standalone MongoDB, but endpoint is replica set "${hello.setName || 'unknown'}". Set TEST_MONGODB_STANDALONE_URI to a standalone endpoint.`
+        );
+      }
+    } else if (expectedTopology === 'replset') {
+      if (!hello.setName) {
+        throw new Error(
+          '[db-helper] Topology mismatch: expected MongoDB replica set, but endpoint is standalone. Set TEST_MONGODB_REPLSET_URI to a replica-set endpoint.'
+        );
+      }
+      if (!hello.isWritablePrimary && !hello.ismaster) {
+        throw new Error(
+          `[db-helper] Topology mismatch: replica set "${hello.setName}" endpoint is not a writable primary.`
+        );
+      }
+    }
+    return { setName: hello.setName || null, isWritablePrimary: Boolean(hello.isWritablePrimary || hello.ismaster) };
+  } finally {
+    await conn.close();
+  }
+}
 const TEST_DB_MODES = Object.freeze({
   MEMORY: 'memory',
   URI: 'uri',
@@ -116,6 +143,7 @@ async function createTestDb({ dbName = 'queueless_test' } = {}) {
     }
     // Use an isolated per-test database name (same isolation as memory mode).
     uri = withDbName(baseUri, actualDbName);
+    await verifyTopology(uri, 'standalone');
     // No memory server to manage in URI mode.
   } else {
     // Mode 1: MongoDB Memory Server (existing default behavior).
@@ -182,6 +210,7 @@ async function createTestReplSet({ dbName = 'queueless_test' } = {}) {
       );
     }
     uri = withDbName(baseUri, actualDbName);
+    await verifyTopology(uri, 'replset');
   } else {
     replSet = new MongoMemoryReplSet({
       replSet: { count: 1, storageEngine: 'wiredTiger' },
@@ -231,4 +260,6 @@ module.exports = {
   isProductionUri,
   withDbName,
   makeUniqueDbName,
+  assertSafeTestDbName,
+  verifyTopology,
 };

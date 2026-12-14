@@ -77,6 +77,18 @@ jobs:
 
       - name: Run backend test suite
         working-directory: ./server
+        env:
+          NODE_ENV: test
+          TEST_DB_MODE: uri
+          TEST_MONGODB_URI: mongodb://127.0.0.1:27017/queueless_test?replicaSet=rs0
+          TEST_MONGODB_REPLSET_URI: mongodb://127.0.0.1:27017/queueless_test?replicaSet=rs0
+          TEST_MONGODB_STANDALONE_URI: mongodb://127.0.0.1:27018/queueless_test
+          JWT_SECRET: ${{ env.JWT_SECRET }}
+          MEMBERSHIP_AUTH_MODE: ENFORCED
+          # Test-only: allows invitation/onboarding tests to exercise the
+          # existing raw-token preview mechanism on synthetic data. Production
+          # and staging startup remain blocked by environment.js.
+          INVITATION_PREVIEW_ENABLED: 'true'
         run: npm test
 
       - name: Generate backend coverage report
@@ -220,6 +232,8 @@ jobs:
     env:
       TEST_DB_MODE: uri
       TEST_MONGODB_URI: mongodb://127.0.0.1:27017/queueless_e2e?replicaSet=rs0
+      TEST_MONGODB_REPLSET_URI: mongodb://127.0.0.1:27017/queueless_e2e?replicaSet=rs0
+      TEST_MONGODB_STANDALONE_URI: mongodb://127.0.0.1:27018/queueless_e2e
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -308,6 +322,8 @@ jobs:
     env:
       TEST_DB_MODE: uri
       TEST_MONGODB_URI: mongodb://127.0.0.1:27017/queueless_e2e?replicaSet=rs0
+      TEST_MONGODB_REPLSET_URI: mongodb://127.0.0.1:27017/queueless_e2e?replicaSet=rs0
+      TEST_MONGODB_STANDALONE_URI: mongodb://127.0.0.1:27018/queueless_e2e
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

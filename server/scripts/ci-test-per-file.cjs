@@ -16,6 +16,17 @@ const timeoutMs = Number(process.env.PER_FILE_TIMEOUT_MS || 120000);
 const results = [];
 const summaryPath = process.env.PER_FILE_SUMMARY_JSON;
 
+function sanitize(text) {
+  if (!text) return '';
+  return String(text)
+    // redact invitation preview tokens/URLs in logs/artifacts
+    .replace(/([?&]token=)[^&\s"']+/gi, '$1[REDACTED]')
+    .replace(/("previewUrl"\s*:\s*")[^"]+(")/gi, '$1[REDACTED]$2')
+    .replace(/("acceptUrl"\s*:\s*")[^"]*token=[^"]+(")/gi, '$1[REDACTED]$2')
+    // redact mongodb credentials if ever present
+    .replace(/\/\/([^@/\s]+)@/g, '//***@');
+}
+
 for (const file of files) {
   const full = path.isAbsolute(file) ? file : path.join(testsDir, file);
   const name = path.basename(file);
@@ -38,7 +49,7 @@ for (const file of files) {
     try { fs.writeFileSync(summaryPath, JSON.stringify({ partial: true, results }, null, 2)); } catch {}
   }
   if (status !== 'PASS') {
-    const out = (r.stdout || '') + '\n' + (r.stderr || '');
+    const out = sanitize((r.stdout || '') + '\n' + (r.stderr || ''));
     const tail = out.split(/\r?\n/).slice(-120).join('\n');
     console.log(`--- TAIL ${name} ---\n${tail}\n--- END TAIL ---`);
   }
