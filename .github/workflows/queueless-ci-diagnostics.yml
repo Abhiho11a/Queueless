@@ -102,7 +102,7 @@ jobs:
           set -o pipefail
           node --test tests/deploymentValidation.test.js 2>&1 | tee /tmp/ql_diag_stage5.log
 
-      - name: Stage 6 - Single DB-backed backend test
+      - name: Stage 6 - User password hashing regression (Mongoose 9)
         working-directory: ./server
         timeout-minutes: 5
         env:
@@ -110,7 +110,17 @@ jobs:
           TEST_MONGODB_URI: ${{ env.TEST_MONGODB_URI }}
         run: |
           set -o pipefail
-          node --test --test-concurrency=1 tests/analytics_qr.test.js 2>&1 | tee /tmp/ql_diag_stage6.log
+          node --test --test-concurrency=1 tests/userPasswordHashing.test.js 2>&1 | tee /tmp/ql_diag_stage6.log
+
+      - name: Stage 6b - analytics_qr.test.js
+        working-directory: ./server
+        timeout-minutes: 5
+        env:
+          TEST_DB_MODE: ${{ env.TEST_DB_MODE }}
+          TEST_MONGODB_URI: ${{ env.TEST_MONGODB_URI }}
+        run: |
+          set -o pipefail
+          node --test --test-concurrency=1 tests/analytics_qr.test.js 2>&1 | tee /tmp/ql_diag_stage6b.log
 
       - name: Stage 7 - E2E backend startup probe
         working-directory: ./server

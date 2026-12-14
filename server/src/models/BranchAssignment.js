@@ -75,11 +75,10 @@ branchAssignmentSchema.index({ membershipId: 1, status: 1 });
 
 // -------------------------------------------------------------- Validation ----
 // validUntil must be later than validFrom when both are provided.
-branchAssignmentSchema.pre('validate', function (next) {
+branchAssignmentSchema.pre('validate', function () {
   if (this.validFrom && this.validUntil && this.validUntil <= this.validFrom) {
-    return next(new Error('validUntil must be later than validFrom'));
+    throw new Error('validUntil must be later than validFrom');
   }
-  return next();
 });
 
 branchAssignmentSchema.methods.toJSON = function () {
