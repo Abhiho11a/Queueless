@@ -10,6 +10,11 @@ on:
       - 'server/scripts/ci-db-smoke.cjs'
       - 'server/scripts/e2e-server.cjs'
       - 'server/tests/db-helper.js'
+      - 'server/tests/analytics_qr.test.js'
+      - 'server/tests/userPasswordHashing.test.js'
+      - 'server/src/models/User.js'
+      - 'server/src/models/BranchAssignment.js'
+      - 'server/src/models/OrganizationMembership.js'
 
 env:
   NODE_VERSION: '22.x'
