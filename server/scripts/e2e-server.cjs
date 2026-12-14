@@ -221,17 +221,28 @@ async function main() {
   let startupError = null;
 
   try {
+    console.log('[E2E] STAGE db:init start');
     // Support both modes via db-helper:
     // - default: MongoMemoryServer (isolated in-memory database)
     // - TEST_DB_MODE=uri + TEST_MONGODB_URI: external isolated test MongoDB
     //   (e.g. CI service container / local MongoDB when memory server is blocked)
     const { uri: dbUri, stop } = await createTestDb({ dbName: 'queueless_e2e' });
     stopTestDb = stop;
+    console.log('[E2E] STAGE db:init ok');
     if (shutdownRequested) return;
 
+    console.log('[E2E] STAGE db:connect start');
+    if (mongoose.connection.readyState !== 1) {
+      await mongoose.connect(dbUri, { serverSelectionTimeoutMS: 20000 });
+    }
+    console.log('[E2E] STAGE db:connect ok');
+
+    console.log('[E2E] STAGE seed:start');
     await seed(dbUri);
+    console.log('[E2E] STAGE seed:ok');
     if (shutdownRequested) return;
 
+    console.log('[E2E] STAGE http:init');
     httpServer = http.createServer(app);
     io = initSocket(httpServer);
     startSocketAccessSweep();
@@ -250,15 +261,16 @@ async function main() {
       httpServer.once('listening', onListening);
       httpServer.listen(PORT, '127.0.0.1');
     });
+    console.log('[E2E] STAGE http:listening');
 
     if (shutdownRequested) return;
 
     serverReady = true;
-    console.log(`[E2E] QueueLess test server ready on http://127.0.0.1:${PORT} (NODE_ENV=test, isolated memory DB)`);
-    console.log(`[E2E] DB: ${dbUri}`);
+    console.log(`[E2E] QueueLess test server ready on http://127.0.0.1:${PORT} (NODE_ENV=test, isolated test DB)`);
     console.log('[E2E] READY');
   } catch (error) {
     startupError = error;
+    console.error('[E2E] STAGE failed:', error && error.message ? error.message : error);
   } finally {
     if (!serverReady || shutdownRequested) {
       try {
@@ -344,9 +356,17 @@ function handleShutdownSignal() {
 if (require.main === module) {
   process.once('SIGTERM', handleShutdownSignal);
   process.once('SIGINT', handleShutdownSignal);
-  main().catch((error) => {
+  main().catch(async (error) => {
     console.error('[E2E] Fatal bootstrap or cleanup error:', error);
-    process.exitCode = 1;
+    try {
+      await Promise.race([
+        shutdown(),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('shutdown timeout')), 10000)),
+      ]);
+    } catch (cleanupError) {
+      console.error('[E2E] Cleanup after fatal error failed:', cleanupError && cleanupError.message ? cleanupError.message : cleanupError);
+    }
+    process.exit(1);
   });
 }
 

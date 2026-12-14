@@ -100,16 +100,11 @@ async function createTestDb({ dbName = 'queueless_test' } = {}) {
     uri = mongoServer.getUri(dbName);
   }
 
-  await mongoose.connect(uri, {
-    serverSelectionTimeoutMS: 20000,
-    connectTimeoutMS: 20000,
-    socketTimeoutMS: 45000,
-    maxPoolSize: 10,
-  });
-
   const stop = async () => {
     try {
-      await mongoose.disconnect();
+      if (mongoose.connection.readyState !== 0) {
+        await mongoose.disconnect();
+      }
     } catch {
       // Ignore disconnect errors during teardown.
     }
@@ -155,21 +150,11 @@ async function createTestReplSet({ dbName = 'queueless_test' } = {}) {
     uri = replSet.getUri(dbName);
   }
 
-  const connectOptions = {
-    serverSelectionTimeoutMS: 30000,
-    connectTimeoutMS: 30000,
-    socketTimeoutMS: 60000,
-    maxPoolSize: 10,
-  };
-  // Memory-mode replset is a single mongod process; directConnection avoids
-  // replica-set discovery quirks. URI mode may point to a real replica set.
-  if (replSet) connectOptions.directConnection = true;
-
-  await mongoose.connect(uri, connectOptions);
-
   const stop = async () => {
     try {
-      await mongoose.disconnect();
+      if (mongoose.connection.readyState !== 0) {
+        await mongoose.disconnect();
+      }
     } catch {
       // Ignore disconnect errors during teardown.
     }
@@ -182,7 +167,7 @@ async function createTestReplSet({ dbName = 'queueless_test' } = {}) {
     }
   };
 
-  return { uri, stop, mode: TEST_DB_MODES.MEMORY, replSet };
+  return { uri, stop, mode: resolveTestDbMode(), replSet };
 }
 
 module.exports = {
