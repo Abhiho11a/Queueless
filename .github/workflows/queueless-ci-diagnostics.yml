@@ -2,6 +2,19 @@ name: QueueLess CI Diagnostics
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - ci/diagnostics
+    paths:
+      - '.github/workflows/queueless-ci-diagnostics.yml'
+      - 'server/scripts/ci-db-smoke.cjs'
+      - 'server/scripts/e2e-server.cjs'
+      - 'server/tests/db-helper.js'
+      - 'server/tests/analytics_qr.test.js'
+      - 'server/tests/userPasswordHashing.test.js'
+      - 'server/src/models/User.js'
+      - 'server/src/models/BranchAssignment.js'
+      - 'server/src/models/OrganizationMembership.js'
 
 env:
   NODE_VERSION: '22.x'
@@ -80,7 +93,9 @@ jobs:
         env:
           TEST_DB_MODE: ${{ env.TEST_DB_MODE }}
           TEST_MONGODB_URI: ${{ env.TEST_MONGODB_URI }}
-        run: node scripts/ci-db-smoke.cjs
+        run: |
+          set -o pipefail
+          node scripts/ci-db-smoke.cjs 2>&1 | tee /tmp/ql_diag_stage4.log
 
       - name: Stage 5 - Single backend test (db-helper/config smoke)
         working-directory: ./server
@@ -88,15 +103,29 @@ jobs:
         env:
           TEST_DB_MODE: ${{ env.TEST_DB_MODE }}
           TEST_MONGODB_URI: ${{ env.TEST_MONGODB_URI }}
-        run: node --test tests/deploymentValidation.test.js
+        run: |
+          set -o pipefail
+          node --test tests/deploymentValidation.test.js 2>&1 | tee /tmp/ql_diag_stage5.log
 
-      - name: Stage 6 - Single DB-backed backend test
+      - name: Stage 6 - User password hashing regression (Mongoose 9)
         working-directory: ./server
         timeout-minutes: 5
         env:
           TEST_DB_MODE: ${{ env.TEST_DB_MODE }}
           TEST_MONGODB_URI: ${{ env.TEST_MONGODB_URI }}
-        run: node --test --test-concurrency=1 tests/staffAssignmentAuth.test.js
+        run: |
+          set -o pipefail
+          node --test --test-concurrency=1 tests/userPasswordHashing.test.js 2>&1 | tee /tmp/ql_diag_stage6.log
+
+      - name: Stage 6b - analytics_qr.test.js
+        working-directory: ./server
+        timeout-minutes: 5
+        env:
+          TEST_DB_MODE: ${{ env.TEST_DB_MODE }}
+          TEST_MONGODB_URI: ${{ env.TEST_MONGODB_URI }}
+        run: |
+          set -o pipefail
+          node --test --test-concurrency=1 tests/analytics_qr.test.js 2>&1 | tee /tmp/ql_diag_stage6b.log
 
       - name: Stage 7 - E2E backend startup probe
         working-directory: ./server
@@ -150,14 +179,23 @@ jobs:
           npx playwright install chromium --with-deps
           npx playwright test -c e2e/playwright.config.js specs/landing-page.e2e.spec.js --project=chromium --reporter=line
 
+      - name: Print diagnostic logs
+        if: always()
+        run: |
+          for f in /tmp/ql_diag_*.log /tmp/ql_e2e_server.log /tmp/ql_health.json /tmp/ql_mongo.log; do
+            if [ -f "$f" ]; then echo "========== $f =========="; tail -n 300 "$f"; echo; fi
+          done
+
       - name: Upload diagnostic evidence
         uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ci-diagnostics-evidence
           path: |
+            /tmp/ql_diag_*.log
             /tmp/ql_e2e_server.log
             /tmp/ql_health.json
+            /tmp/ql_mongo.log
             client/playwright-report/**
             client/test-results/**
           retention-days: 7

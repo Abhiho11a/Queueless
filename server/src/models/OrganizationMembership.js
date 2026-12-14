@@ -103,22 +103,21 @@ organizationMembershipSchema.index(
 
 // -------------------------------------------------------------- Validation ----
 // Enforce the scope rules from Phase 2.0 D4 at the document level.
-organizationMembershipSchema.pre('validate', function (next) {
+organizationMembershipSchema.pre('validate', function () {
   if (this.role === MEMBERSHIP_ROLES.ORGANIZATION_MANAGER) {
     if (!this.managerScope) {
-      return next(new Error('managerScope is required for ORGANIZATION_MANAGER memberships'));
+      throw new Error('managerScope is required for ORGANIZATION_MANAGER memberships');
     }
     if (
       this.managerScope === MANAGER_SCOPE.SELECTED_BRANCHES &&
       (!Array.isArray(this.branchIds) || this.branchIds.length === 0)
     ) {
-      return next(new Error('branchIds must be non-empty when managerScope is SELECTED_BRANCHES'));
+      throw new Error('branchIds must be non-empty when managerScope is SELECTED_BRANCHES');
     }
   } else {
     // Non-manager roles cannot carry a manager scope.
     this.managerScope = null;
   }
-  return next();
 });
 
 organizationMembershipSchema.methods.toJSON = function () {

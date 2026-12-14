@@ -12,7 +12,8 @@ const Service = require('../src/models/Service');
 const Counter = require('../src/models/Counter');
 const Queue = require('../src/models/Queue');
 const { QueueEntry } = require('../src/models/QueueEntry');
-const { ROLES } = require('../src/constants');
+const OrganizationMembership = require('../src/models/OrganizationMembership');
+const { ROLES, MEMBERSHIP_ROLES, MEMBERSHIP_STATUS } = require('../src/constants');
 
 let stopTestDb;
 let adminToken;
@@ -72,6 +73,15 @@ test.before(async () => {
     password: 'password123',
     role: ROLES.ORGANIZATION_ADMIN,
     organizationId: org._id,
+  });
+
+  // Membership-native authorization (ENFORCED): admin must have an active
+  // organization membership with a role that grants analytics/QR permissions.
+  await OrganizationMembership.create({
+    userId: admin._id,
+    organizationId: org._id,
+    role: MEMBERSHIP_ROLES.ORGANIZATION_OWNER,
+    status: MEMBERSHIP_STATUS.ACTIVE,
   });
 
   const loginRes = await request(app)
@@ -138,7 +148,8 @@ test('GET /api/analytics/overview - returns organization queue analytics', async
     .get('/api/analytics/overview')
     .set('Authorization', `Bearer ${adminToken}`);
 
-  assert.equal(res.status, 200);
+  console.log('DIAG analytics/overview status=', res.status, 'body=', JSON.stringify(res.body));
+  assert.equal(res.status, 200, `expected 200 got ${res.status}: ${JSON.stringify(res.body)}`);
   assert.equal(res.body.success, true);
   assert.ok(res.body.data.summary);
   assert.equal(res.body.data.summary.totalIssued, 2);
@@ -154,7 +165,8 @@ test('GET /api/qr/service/:serviceId - generates QR code data URL', async () => 
     .get(`/api/qr/service/${service._id}`)
     .set('Authorization', `Bearer ${adminToken}`);
 
-  assert.equal(res.status, 200);
+  console.log('DIAG qr/service status=', res.status, 'body=', JSON.stringify(res.body));
+  assert.equal(res.status, 200, `expected 200 got ${res.status}: ${JSON.stringify(res.body)}`);
   assert.equal(res.body.success, true);
   assert.ok(res.body.data.qrDataUrl.startsWith('data:image/png;base64,'));
   assert.ok(res.body.data.targetUrl.includes(service._id.toString()));
@@ -166,7 +178,8 @@ test('GET /api/qr/branch/:branchId - generates Branch QR code data URL', async (
     .get(`/api/qr/branch/${branch._id}`)
     .set('Authorization', `Bearer ${adminToken}`);
 
-  assert.equal(res.status, 200);
+  console.log('DIAG qr/branch status=', res.status, 'body=', JSON.stringify(res.body));
+  assert.equal(res.status, 200, `expected 200 got ${res.status}: ${JSON.stringify(res.body)}`);
   assert.equal(res.body.success, true);
   assert.ok(res.body.data.qrDataUrl.startsWith('data:image/png;base64,'));
   assert.ok(res.body.data.targetUrl.includes(branch._id.toString()));
