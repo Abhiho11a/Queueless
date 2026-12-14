@@ -106,6 +106,8 @@ async function main() {
     return fd === undefined ? name : `${name}(fd=${fd})`;
   });
   const reqs = process._getActiveRequests().map((r) => (r && r.constructor ? r.constructor.name : typeof r));
+  const conns = (mongoose.connections || []).map((c) => ({ readyState: c.readyState, name: c.name || null }));
+  console.log('[smoke] mongooseConnections=' + JSON.stringify(conns));
   console.log('[smoke] activeHandles=' + JSON.stringify(handles));
   console.log('[smoke] activeRequests=' + JSON.stringify(reqs));
   console.log('[smoke] PASS');

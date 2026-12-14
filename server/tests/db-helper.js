@@ -173,7 +173,13 @@ async function createTestDb({ dbName = 'queueless_test' } = {}) {
             }
           }
         }
-        await mongoose.disconnect();
+      }
+      // Always disconnect/close all connections (including any temp connections).
+      try { await mongoose.disconnect(); } catch {}
+      for (const conn of mongoose.connections) {
+        try {
+          if (conn.readyState !== 0) await conn.close(true);
+        } catch {}
       }
     } catch {
       // Ignore disconnect errors during teardown.
@@ -239,7 +245,12 @@ async function createTestReplSet({ dbName = 'queueless_test' } = {}) {
             }
           }
         }
-        await mongoose.disconnect();
+      }
+      try { await mongoose.disconnect(); } catch {}
+      for (const conn of mongoose.connections) {
+        try {
+          if (conn.readyState !== 0) await conn.close(true);
+        } catch {}
       }
     } catch {
       // Ignore disconnect errors during teardown.
