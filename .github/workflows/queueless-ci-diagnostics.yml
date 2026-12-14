@@ -128,16 +128,103 @@ jobs:
           set -o pipefail
           node --test --test-concurrency=1 tests/analytics_qr.test.js 2>&1 | tee /tmp/ql_diag_stage6b.log
 
-      - name: Stage 6c - Per-file backend regression (bounded, diagnose timeout)
+      - name: Stage 6c-B1 backend batch 1 (auth/assignments/counters)
+        id: b1
+        if: always()
         working-directory: ./server
-        timeout-minutes: 35
+        timeout-minutes: 10
         env:
           TEST_DB_MODE: ${{ env.TEST_DB_MODE }}
           TEST_MONGODB_URI: ${{ env.TEST_MONGODB_URI }}
           PER_FILE_TIMEOUT_MS: 120000
+          PER_FILE_SUMMARY_JSON: /tmp/ql_diag_b1.json
         run: |
           set -o pipefail
-          node ./scripts/ci-test-per-file.cjs 2>&1 | tee /tmp/ql_diag_stage6c.log
+          node ./scripts/ci-test-per-file.cjs analytics_qr.test.js appointment.test.js assignments.test.js auth.test.js branchTimezone.test.js configHardening.test.js counterOrgIndependence.test.js counterSelection.test.js 2>&1 | tee /tmp/ql_diag_stage6c_b1.log
+
+      - name: Stage 6c-B2 backend batch 2 (queue-authz/db/deploy/hierarchy)
+        id: b2
+        if: always()
+        working-directory: ./server
+        timeout-minutes: 10
+        env:
+          TEST_DB_MODE: ${{ env.TEST_DB_MODE }}
+          TEST_MONGODB_URI: ${{ env.TEST_MONGODB_URI }}
+          PER_FILE_TIMEOUT_MS: 120000
+          PER_FILE_SUMMARY_JSON: /tmp/ql_diag_b2.json
+        run: |
+          set -o pipefail
+          node ./scripts/ci-test-per-file.cjs criticalQueueAuthz.enforced.test.js criticalQueueAuthz.legacy.test.js dbLifecycle.test.js deployIndexes.test.js deploymentValidation.test.js directCounterModel.test.js health.test.js hierarchy.test.js 2>&1 | tee /tmp/ql_diag_stage6c_b2.log
+
+      - name: Stage 6c-B3 backend batch 3 (security/membership/migration)
+        id: b3
+        if: always()
+        working-directory: ./server
+        timeout-minutes: 10
+        env:
+          TEST_DB_MODE: ${{ env.TEST_DB_MODE }}
+          TEST_MONGODB_URI: ${{ env.TEST_MONGODB_URI }}
+          PER_FILE_TIMEOUT_MS: 120000
+          PER_FILE_SUMMARY_JSON: /tmp/ql_diag_b3.json
+        run: |
+          set -o pipefail
+          node ./scripts/ci-test-per-file.cjs highSecurityQr.test.js highSecuritySockets.test.js invitation.test.js mailer.test.js mediumSecurityBatchBCDE.test.js membership.test.js membershipAuth.test.js migration.test.js 2>&1 | tee /tmp/ql_diag_stage6c_b3.log
+
+      - name: Stage 6c-B4 backend batch 4 (org/onboarding/platform)
+        id: b4
+        if: always()
+        working-directory: ./server
+        timeout-minutes: 10
+        env:
+          TEST_DB_MODE: ${{ env.TEST_DB_MODE }}
+          TEST_MONGODB_URI: ${{ env.TEST_MONGODB_URI }}
+          PER_FILE_TIMEOUT_MS: 120000
+          PER_FILE_SUMMARY_JSON: /tmp/ql_diag_b4.json
+        run: |
+          set -o pipefail
+          node ./scripts/ci-test-per-file.cjs migrationSafety.test.js onboardingSecurity.test.js operationalTime.test.js organization.test.js organizationDirectoryHardening.test.js orgLifecycle.test.js orgWorkspace.test.js platform.test.js 2>&1 | tee /tmp/ql_diag_stage6c_b4.log
+
+      - name: Stage 6c-B5 backend batch 5 (queue/rate/security/session)
+        id: b5
+        if: always()
+        working-directory: ./server
+        timeout-minutes: 10
+        env:
+          TEST_DB_MODE: ${{ env.TEST_DB_MODE }}
+          TEST_MONGODB_URI: ${{ env.TEST_MONGODB_URI }}
+          PER_FILE_TIMEOUT_MS: 120000
+          PER_FILE_SUMMARY_JSON: /tmp/ql_diag_b5.json
+        run: |
+          set -o pipefail
+          node ./scripts/ci-test-per-file.cjs presence.test.js queueEngine.test.js queueIntegrity.test.js rateLimit.test.js reconcileAppointments.test.js security.test.js seedHardening.test.js sessionRevocation.test.js 2>&1 | tee /tmp/ql_diag_stage6c_b5.log
+
+      - name: Stage 6c-B6 backend batch 6 (socket/staff-console/transaction)
+        id: b6
+        if: always()
+        working-directory: ./server
+        timeout-minutes: 15
+        env:
+          TEST_DB_MODE: ${{ env.TEST_DB_MODE }}
+          TEST_MONGODB_URI: ${{ env.TEST_MONGODB_URI }}
+          PER_FILE_TIMEOUT_MS: 120000
+          PER_FILE_SUMMARY_JSON: /tmp/ql_diag_b6.json
+        run: |
+          set -o pipefail
+          node ./scripts/ci-test-per-file.cjs socket_e2e.test.js staffConsoleAccess.enforced.test.js staffConsoleAccess.test.js transaction.test.js userPasswordHashing.test.js 2>&1 | tee /tmp/ql_diag_stage6c_b6.log
+
+      - name: Stage 6c - Batch summary (fail if any batch failed)
+        if: always()
+        run: |
+          echo "=== BATCH SUMMARIES ==="
+          for f in /tmp/ql_diag_b*.json; do echo "--- $f ---"; cat "$f" || true; echo; done
+          FAIL=0
+          if [ "${{ steps.b1.outcome }}" != "success" ]; then echo "FAIL_B1 outcome=${{ steps.b1.outcome }}"; FAIL=1; fi
+          if [ "${{ steps.b2.outcome }}" != "success" ]; then echo "FAIL_B2 outcome=${{ steps.b2.outcome }}"; FAIL=1; fi
+          if [ "${{ steps.b3.outcome }}" != "success" ]; then echo "FAIL_B3 outcome=${{ steps.b3.outcome }}"; FAIL=1; fi
+          if [ "${{ steps.b4.outcome }}" != "success" ]; then echo "FAIL_B4 outcome=${{ steps.b4.outcome }}"; FAIL=1; fi
+          if [ "${{ steps.b5.outcome }}" != "success" ]; then echo "FAIL_B5 outcome=${{ steps.b5.outcome }}"; FAIL=1; fi
+          if [ "${{ steps.b6.outcome }}" != "success" ]; then echo "FAIL_B6 outcome=${{ steps.b6.outcome }}"; FAIL=1; fi
+          exit $FAIL
 
       - name: Stage 7 - E2E backend startup probe
         working-directory: ./server
