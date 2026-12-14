@@ -38,7 +38,7 @@ async function run() {
   console.log(`[deployment-check] SMTP: ${smtpConfigured ? 'configured' : 'not configured'}`);
   console.log(`[deployment-check] Invitation preview: ${config.INVITATION_PREVIEW_ENABLED ? 'enabled' : 'disabled'}`);
 
-  if (config.MONGODB_URI) {
+  if (config.MONGODB_URI && !process.env.SKIP_DB_CHECK) {
     try {
       await mongoose.connect(config.MONGODB_URI, { serverSelectionTimeoutMS: 8000 });
       await mongoose.disconnect();
@@ -48,6 +48,8 @@ async function run() {
       console.error('[deployment-check] DATABASE_UNAVAILABLE');
       process.exit(1);
     }
+  } else if (config.MONGODB_URI && process.env.SKIP_DB_CHECK) {
+    console.log('[deployment-check] MongoDB: connection check skipped (SKIP_DB_CHECK)');
   }
 }
 

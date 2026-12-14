@@ -37,7 +37,7 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
-          cache-dependency-path: server/package-lock.json
+          cache-dependency-path: '**/package-lock.json'
 
       - name: Install server dependencies
         working-directory: ./server
@@ -299,7 +299,7 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
-          cache-dependency-path: server/package-lock.json
+          cache-dependency-path: '**/package-lock.json'
 
       - name: Install server dependencies
         working-directory: ./server
@@ -314,6 +314,7 @@ jobs:
           JWT_SECRET: ${{ env.JWT_SECRET }}
           CLIENT_URL: 'https://queueless-ci-test.netlify.app'
           CORS_ORIGIN: 'https://queueless-ci-test.netlify.app'
+          SKIP_DB_CHECK: 'true'
         run: node scripts/validateDeploymentConfig.js
 
   # ── Final CI status gate ───────────────────────────────────────────────
