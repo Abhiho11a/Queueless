@@ -1,0 +1,43 @@
+name: Recover Stage 9 evidence
+on:
+  push:
+    branches: [ci/diagnostics]
+    paths: ['.github/workflows/ci-stage9-evidence.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 49487108616
+          github-token: ${{ github.token }}
+          name: ci-diagnostics-evidence
+          path: evidence
+      - name: Publish sanitized Playwright failure summaries
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, json, collections
+          root = pathlib.Path('evidence')
+          log = next(root.rglob('ql_diag_browsers.log')).read_text(errors='replace')
+          log = re.sub(r'\x1b\[[0-9;]*m', '', log)
+          def clean(value):
+              value = re.sub(r'(?:https?|mongodb(?:\+srv)?|wss?)://[^\s"\x27)<>\]]+', '<url>', value)
+              value = re.sub(r'[^\s"\x27<>]+@[^\s"\x27<>]+', '<email>', value)
+              value = re.sub(r'[a-zA-Z0-9_\-.]{20,}', '<redacted>', value)
+              value = re.sub(r'(?i)(?:bearer|password|secret|token)=?\s+[^\s,]+', '<redacted>', value)
+              return value.replace('%','%25').replace('\n','%0A').replace('\r','%0D')
+          rows = []
+          for m in re.finditer(r'^\s*\d+\) \[(chromium|firefox|webkit)\] › (?P<location>[\w./-]+\.spec\.js:\d+:\d+) › (?P<title>[^\n]+)\n(?P<body>[\s\S]*?)(?=^\s*\d+\) \[|^\s*\d+ failed|\Z)', log, re.M):
+              body = m['body']
+              lines = [x.strip() for x in body.splitlines() if re.search(r'^\s*(?:Error:|TypeError:|Test timeout|TimeoutError:|Expected|Received|Locator:|at |\+\s+"|Browser diagnostics|Rule:|Impact:|Element location:|Fix any|Fix all)', x)]
+              # Include only the first lines from the Playwright failure report.
+              rows.append([m[1],m['location'],m['title'].strip(' ─'),[clean(x[:360]) for x in lines[:17]],'screenshot' in body,'trace.zip' in body])
+          print('::notice::Recovered counts '+str(collections.Counter(r[0] for r in rows)))
+          for i in range(0,len(rows),5):
+              print('::notice::Cases '+json.dumps(rows[i:i+5],ensure_ascii=True))
+          if not rows:
+              raise RuntimeError('No numbered Playwright failure sections found')
+          PY
