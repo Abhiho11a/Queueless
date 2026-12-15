@@ -29,7 +29,7 @@ env:
   TEST_MONGODB_URI: mongodb://127.0.0.1:27017/queueless_diag?replicaSet=rs0
   TEST_MONGODB_REPLSET_URI: mongodb://127.0.0.1:27017/queueless_diag?replicaSet=rs0
   # Standalone endpoint (fallback/standalone-specific tests)
-  TEST_MONGODB_STANDALONE_URI: mongodb://127.0.0.1:27018/queueless_diag
+  TEST_MONGODB_STANDALONE_URI: mongodb://127.0.0.1:27018/queueless_diag?retryWrites=false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

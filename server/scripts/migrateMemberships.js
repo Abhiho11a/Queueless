@@ -35,7 +35,7 @@
  *   --apply                     Actually write memberships/assignments.
  *   --allow-manager-fallback    For ambiguous orgs create ORG_WIDE MANAGER
  *                               memberships instead of leaving them unmapped.
- *   --db <uri>                  Override MONGODB_URI.
+ *   --db <uri>                  Override MONGODB_URI (one of --db or MONGODB_URI is required).
  *   --report <path>             Write the manual-review report JSON to <path>.
  *   --force-nonprod             Bypass the production guard (never in prod).
  */
@@ -144,7 +144,7 @@ async function run(args) {
     process.exit(3);
   }
   const config = require('../src/config/environment');
-  const uri = args.db || config.MONGODB_URI;
+  const uri = args.db || (process.env.MONGODB_URI ? config.MONGODB_URI : null);
   if (!uri) {
     console.error('[migrate] REFUSED: no database URI available (pass --db or set MONGODB_URI).');
     process.exit(3);
