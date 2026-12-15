@@ -18,6 +18,7 @@ on:
       - 'server/src/models/OrganizationMembership.js'
       - 'server/src/utils/transaction.js'
       - 'client/e2e/fixtures.js'
+      - 'client/src/pages/public/LandingPage.jsx'
 
 env:
   RUN_REGRESSION: 'true'
