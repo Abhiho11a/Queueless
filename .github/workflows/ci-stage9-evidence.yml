@@ -1,4 +1,4 @@
-name: Recover focused Stage 9 errors
+name: Inspect browser transport evidence
 on:
   push:
     branches: [ci/diagnostics]
@@ -11,33 +11,59 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        engine: [chromium, firefox, webkit]
+        engine: [firefox, webkit]
     steps:
       - uses: actions/download-artifact@v4
         with:
-          run-id: 49505641982
+          run-id: 49507447236
           github-token: ${{ github.token }}
           name: stage9-focused-${{ matrix.engine }}
           path: evidence
-      - name: Classify failed cases
+      - name: Summarize failed browser network exchanges
         run: |
           python3 - <<'PY'
-          import pathlib, re, json
+          import collections, json, pathlib, re, zipfile
+          from urllib.parse import urlsplit, parse_qs
           root = pathlib.Path('evidence')
           report = json.loads(next(root.rglob('ql-playwright.json')).read_text())
-          tags = ['access control checks', 'WebSocket is closed', 'dynamically imported module', 'NS_BINDING_ABORTED', 'Load request cancelled', 'strict mode violation', 'timed out', 'locator', 'selector', 'ticket:called', 'ticket:completed', 'ticket:status', '404', '429', '500', 'NetworkError', 'TypeError', 'color-contrast', 'Failed to fetch', 'unhandled', 'aborted', 'Browser diagnostics', 'Target closed']
-          rows = []
+          def safe_url(raw):
+              u=urlsplit(raw)
+              if u.hostname not in ('localhost','127.0.0.1','::1'): return '<other origin>'
+              if u.path == '/socket.io/':
+                  t=parse_qs(u.query).get('transport',[''])[0]
+                  return str(u.port)+'/socket.io/'+(t if t in ('websocket','polling') else '')
+              return str(u.port)+('/bundle' if u.path.startswith(('/src/','/assets/','/node_modules/')) else '/api' if u.path.startswith('/api/') else '/page')
+          errors=collections.Counter()
           def visit(s):
               for spec in s.get('specs',[]):
                   for test in spec['tests']:
                       for result in test['results']:
-                          if result['status']!='failed': continue
                           msg = re.sub(r'\x1b\[[0-9;]*m','',result.get('error',{}).get('message',''))
-                          if 'color-contrast' in msg:
-                              for x in re.findall(r'(?i)(?:foreground color|background color|contrast ratio|bg-[a-z-]+-\d+|text-[a-z-]+-\d+|[\w-]+\.e2e\.spec\.js:\d+)[^\n]{0,90}',msg):
-                                  if re.fullmatch(r'[0-9A-Za-z .,#()/:;_+=\-]{1,122}',x): print('::notice::Contrast '+x)
-                          rows.append([spec['file'],spec['line'],[x for x in tags if x.lower() in msg.lower()]])
+                          for line in msg.splitlines():
+                              urls=[safe_url(u) for u in re.findall(r'(?:https?|wss?)://[^\s"\x27,]+',line)]
+                              if urls:
+                                  for label in ('access control checks','WebSocket is closed','dynamically imported module','NS_BINDING_ABORTED','cancelled','aborted','500','failed to fetch'):
+                                      if label.lower() in line.lower(): errors[(label,tuple(urls))]+=1
               for child in s.get('suites',[]): visit(child)
-          for s in report['suites']: visit(s)
-          print('::notice::Focused failures '+json.dumps(rows))
+          for suite in report['suites']: visit(suite)
+          print('::notice::Observed error origins '+str(errors.most_common(16)))
+          net=collections.Counter()
+          for path in root.rglob('trace.zip'):
+              with zipfile.ZipFile(path) as archive:
+                  for name in archive.namelist():
+                      if not name.endswith('.network'): continue
+                      for line in archive.read(name).splitlines():
+                          e=json.loads(line)
+                          s=e.get('snapshot',{})
+                          req=s.get('request',{})
+                          url=req.get('url','')
+                          loc=safe_url(url)
+                          response=s.get('response',{})
+                          status=response.get('status')
+                          if loc=='<other origin>' or not (status in (0,-1) or status and status>=400): continue
+                          failure=s.get('_failureText','') or response.get('_failureText','')
+                          label=next((x for x in ('Load request cancelled','NS_BINDING_ABORTED','net::ERR_ABORTED','access control','closed') if x.lower() in failure.lower()),'')
+                          mt=req.get('method')
+                          net[(mt if mt in ('GET','POST','OPTIONS','PATCH','DELETE','PUT') else '-',loc,status,label)]+=1
+          print('::notice::Network failure categories '+str(net.most_common(24)))
           PY
