@@ -4,10 +4,13 @@
 
 - Diagnostic workspace: `C:\Users\abhis\.codex\worktrees\ql-lifecycle\QueueLess`
 - Branch: `ci/diagnostics`
-- Source remediation commit: `58e99a3db7391e721c55cd275237cff05802f499` (local commit; CI not yet triggered)
-- Latest completed run: [49457122056](https://github.com/Abhiho11a/Queueless/actions/runs/49457122056)
-- Commit tested by that run: `06ba0296adc3831d36f5039125426f07f82ed1af`
-- Workflow conclusion: failed.
+- Local remediation commits pushed and verified:
+  - `58e99a3db7391e721c55cd275237cff05802f499` Fix CI transaction and E2E fixtures
+  - `5d6cb0dc1984e483a4ea112eb33c312996e10799` Update CI regression checkpoint
+- Remote `origin/ci/diagnostics` verified at `5d6cb0dc1984e483a4ea112eb33c312996e10799` (matches local HEAD).
+- Push result: fast-forward `015a89d..5d6cb0d`, exit code 0.
+- Latest workflow triggered by push: [49464515281](https://github.com/Abhiho11a/Queueless/actions/runs/49464515281) (in_progress, commit `5d6cb0d`).
+- Latest completed run: [49457122056](https://github.com/Abhiho11a/Queueless/actions/runs/49457122056) tested `06ba0296adc3831d36f5039125426f07f82ed1af`; failed.
 - Evidence downloaded to `%TEMP%\queueless-ci-evidence-49457122056-20261215-040520\extracted`.
 - The prior run `49450203401` tested `04f7443e615c94aeed632582098c11d0934bbc72`; its results are retained below as historical evidence only.
 
@@ -95,9 +98,10 @@ No Counter Connect workspace or feature branch has been modified. Do not merge, 
 
 ## Exact next actions
 
-1. Push `58e99a3db7391e721c55cd275237cff05802f499` to `origin/ci/diagnostics`; do not launch a duplicate workflow.
-2. Inspect the resulting run once. Confirm standalone transaction fallback behavior, E2E replica-set selection, backend counts, and per-browser/accessibility results.
+1. Monitor workflow run [49464515281](https://github.com/Abhiho11a/Queueless/actions/runs/49464515281) (in_progress, commit `5d6cb0d`).
+2. Once complete, confirm standalone transaction fallback behavior, E2E replica-set selection, backend counts, and per-browser/accessibility results against commit `5d6cb0d`.
 3. If targeted failures remain, use their exact CI evidence for focused fixes and rerun related cases before another full matrix. Do not claim completion until every mandatory gate passes on one final reviewed commit.
+4. Update this checkpoint after every meaningful milestone (workspace, branch, local/remote SHA, latest run, passing tests, remaining failures, evidence dir, pending execution, exact next command/action).
 
 Local state commands:
 

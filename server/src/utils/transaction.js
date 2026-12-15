@@ -35,6 +35,16 @@ async function withTransaction(operation, { allowStandaloneFallback = true } = {
     operationError = error;
   }
 
+  // If the transaction failed because standalone MongoDB does not support
+  // transactions / retryable writes, fall back to non-transactional execution
+  // BEFORE endSession(). Session cleanup on a dead transaction must not mask
+  // the fallback — otherwise the original error is rethrown as a 500 and the
+  // caller (e.g. counter creation) fails on standalone CI topology.
+  if (operationError && allowStandaloneFallback && isUnsupportedTransactionError(operationError)) {
+    try { await session.endSession(); } catch { /* ignore cleanup error on fallback path */ }
+    return operation(null);
+  }
+
   try {
     await session.endSession();
   } catch (cleanupError) {
@@ -48,9 +58,6 @@ async function withTransaction(operation, { allowStandaloneFallback = true } = {
   }
 
   if (operationError) {
-    if (allowStandaloneFallback && isUnsupportedTransactionError(operationError)) {
-      return operation(null);
-    }
     throw operationError;
   }
 

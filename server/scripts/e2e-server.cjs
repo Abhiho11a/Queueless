@@ -22,7 +22,7 @@ const app = require('../src/app');
 const { initSocket } = require('../src/config/socket');
 const { startSocketAccessSweep, stopSocketAccessSweep } = require('../src/services/socketAccess.service');
 const { stopPresenceCleanup } = require('../src/sockets/presenceSocket');
-const { createTestDb } = require('../tests/db-helper');
+const { createTestDb, createTestReplSet } = require('../tests/db-helper');
 const User = require('../src/models/User');
 const Organization = require('../src/models/Organization').Organization;
 const Branch = require('../src/models/Branch');
@@ -218,7 +218,7 @@ async function main() {
     // - default: MongoMemoryServer (isolated in-memory database)
     // - TEST_DB_MODE=uri + TEST_MONGODB_URI: external isolated test MongoDB
     //   (e.g. CI service container / local MongoDB when memory server is blocked)
-    const { uri: dbUri, stop } = await createTestDb({ dbName: 'queueless_e2e' });
+    const { uri: dbUri, stop } = await createTestReplSet({ dbName: 'queueless_e2e' });
     stopTestDb = stop;
     console.log('[E2E] STAGE db:init ok');
     if (shutdownRequested) return;
