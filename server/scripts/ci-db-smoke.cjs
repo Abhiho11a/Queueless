@@ -9,22 +9,15 @@
 const mongoose = require('mongoose');
 const { createTestReplSet } = require('../tests/db-helper');
 
-function maskUri(uri) {
-  if (!uri) return '(none)';
-  return uri.replace(/\/\/([^@/]+)@/g, '//***@');
-}
+const step = stage => { if (process.env.QL_TRACE) require('./ci-db-trace.cjs').snapshot(stage); };
 
 async function main() {
   const started = Date.now();
-  const mode = process.env.TEST_DB_MODE || 'memory';
-  const uriEnv = process.env.TEST_MONGODB_URI || '';
-  console.log('[smoke] STAGE start');
-  console.log('[smoke] TEST_DB_MODE=' + mode);
-  console.log('[smoke] TEST_MONGODB_URI=' + (uriEnv ? maskUri(uriEnv) : '(unset)'));
-
+  step('helper-start');
   // Transaction smoke requires a replica-set-capable endpoint/helper.
   const db = await createTestReplSet({ dbName: `ci_smoke_${Date.now()}` });
   if (mongoose.connection.readyState !== 1) {
+    step('main-connect');
     await mongoose.connect(db.uri, {
       serverSelectionTimeoutMS: 20000,
       connectTimeoutMS: 20000,
@@ -57,6 +50,7 @@ async function main() {
   };
   console.log('[smoke] hello=' + JSON.stringify(helloSummary));
 
+  step('crud-start');
   // CRUD
   const Smoke = mongoose.model('CiSmoke_' + Date.now(), new mongoose.Schema({ name: String, n: Number }, { timestamps: true }));
   const created = await Smoke.create({ name: 'a', n: 1 });
@@ -72,11 +66,13 @@ async function main() {
 
   // Transaction smoke (requires replica set)
   const Tx = mongoose.model('CiTx_' + Date.now(), new mongoose.Schema({ name: String }, { timestamps: true }));
+  step('session-start');
   const session = await mongoose.startSession();
   try {
     await session.withTransaction(async () => {
       await Tx.create([{ name: 'committed' }], { session });
     });
+    step('committed');
     const committed = await Tx.findOne({ name: 'committed' }).lean();
     if (!committed) throw new Error('transaction commit not persisted');
 
@@ -88,14 +84,19 @@ async function main() {
     } catch (e) {
       if (e.message !== 'force abort') throw e;
     }
+    step('aborted');
     const aborted = await Tx.findOne({ name: 'aborted' }).lean();
     if (aborted) throw new Error('transaction abort leaked document');
     console.log('[smoke] TRANSACTION ok');
   } finally {
+    step('endSession-start');
     await session.endSession();
+    step('endSession-complete');
   }
 
+  step('helper-stop');
   await db.stop();
+  step('helper-stopped');
   console.log('[smoke] disconnected');
   console.log('[smoke] durationMs=' + (Date.now() - started));
 
@@ -113,13 +114,8 @@ async function main() {
   console.log('[smoke] PASS');
 }
 
-main().catch(async (err) => {
-  console.error('[smoke] FAIL');
-  console.error('[smoke] name=' + (err && err.name));
-  console.error('[smoke] message=' + (err && err.message));
-  console.error('[smoke] code=' + (err && err.code));
-  if (err && err.reason) console.error('[smoke] reason=' + (err.reason.message || err.reason));
-  console.error(err && err.stack ? err.stack : err);
-  try { await mongoose.disconnect(); } catch {}
-  process.exit(1);
+module.exports = main;
+if (require.main === module) main().catch(err => {
+  console.error('[smoke] FAIL', err.name, err.code);
+  process.exitCode = 1;
 });

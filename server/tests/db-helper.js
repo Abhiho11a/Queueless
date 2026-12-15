@@ -18,6 +18,7 @@
  */
 
 const mongoose = require('mongoose');
+const trace = stage => { if (process.env.QL_TRACE) require('../scripts/ci-db-trace.cjs').snapshot(stage); };
 const { MongoMemoryServer, MongoMemoryReplSet } = require('mongodb-memory-server');
 
 const PRODUCTION_DB_NAME_RE = /^(production|prod|queueless_prod|atlas-prod)$/i;
@@ -58,8 +59,10 @@ function assertSafeTestDbName(dbName) {
 }
 
 async function verifyTopology(uri, expectedTopology) {
+  trace('topology-start');
   const conn = await mongoose.createConnection(uri, { serverSelectionTimeoutMS: 8000 }).asPromise();
   try {
+    trace('topology-connected');
     const hello = await conn.db.admin().command({ hello: 1 });
     if (expectedTopology === 'standalone') {
       if (hello.setName || hello.isreplicaset) {
@@ -82,7 +85,9 @@ async function verifyTopology(uri, expectedTopology) {
     return { setName: hello.setName || null, isWritablePrimary: Boolean(hello.isWritablePrimary || hello.ismaster) };
   } finally {
     try {
+      trace('topology-closing');
       await conn.close(true);
+      trace('topology-closed');
     } catch {
       try { await conn.destroy(); } catch { /* ignore cleanup error */ }
     }
@@ -161,13 +166,16 @@ async function createTestDb({ dbName = 'queueless_test' } = {}) {
         // In URI mode, drop only this isolated test DB to prevent cross-run collisions.
         if (mode === TEST_DB_MODES.URI) {
           const connectedName = mongoose.connection.name;
+          trace('validate-generated-name');
           assertSafeTestDbName(actualDbName);
           if (connectedName && connectedName !== actualDbName) {
             // Do not drop an unexpected database.
             console.warn(`[db-helper] skip drop: connected db "${connectedName}" != expected "${actualDbName}"`);
           } else {
             try {
+              trace('drop-start');
               await mongoose.connection.dropDatabase();
+              trace('drop-complete');
             } catch (e) {
               console.warn(`[db-helper] dropDatabase warning for ${actualDbName}: ${e.message}`);
             }
@@ -175,14 +183,16 @@ async function createTestDb({ dbName = 'queueless_test' } = {}) {
         }
       }
       // Always disconnect/close all connections (including any temp connections).
+      trace('disconnect-start');
       try { await mongoose.disconnect(); } catch {}
+      trace('disconnect-complete');
       for (const conn of mongoose.connections) {
         try {
           if (conn.readyState !== 0) await conn.close(true);
         } catch {}
       }
-    } catch {
-      // Ignore disconnect errors during teardown.
+    } catch (err) {
+      if (process.env.QL_TRACE) console.error('[cleanup-error]', err.message.startsWith('[db-helper] Refusing') ? 'unsafe-name' : err.name);
     }
     if (mongoServer) {
       try {
@@ -234,26 +244,31 @@ async function createTestReplSet({ dbName = 'queueless_test' } = {}) {
       if (mongoose.connection.readyState !== 0) {
         if (mode === TEST_DB_MODES.URI) {
           const connectedName = mongoose.connection.name;
+          trace('validate-generated-name');
           assertSafeTestDbName(actualDbName);
           if (connectedName && connectedName !== actualDbName) {
             console.warn(`[db-helper] skip drop: connected db "${connectedName}" != expected "${actualDbName}"`);
           } else {
             try {
+              trace('drop-start');
               await mongoose.connection.dropDatabase();
+              trace('drop-complete');
             } catch (e) {
               console.warn(`[db-helper] dropDatabase warning for ${actualDbName}: ${e.message}`);
             }
           }
         }
       }
+      trace('disconnect-start');
       try { await mongoose.disconnect(); } catch {}
+      trace('disconnect-complete');
       for (const conn of mongoose.connections) {
         try {
           if (conn.readyState !== 0) await conn.close(true);
         } catch {}
       }
-    } catch {
-      // Ignore disconnect errors during teardown.
+    } catch (err) {
+      if (process.env.QL_TRACE) console.error('[cleanup-error]', err.message.startsWith('[db-helper] Refusing') ? 'unsafe-name' : err.name);
     }
     if (replSet) {
       try {

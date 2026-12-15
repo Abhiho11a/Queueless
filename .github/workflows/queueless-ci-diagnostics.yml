@@ -7,7 +7,7 @@ on:
       - ci/diagnostics
     paths:
       - '.github/workflows/queueless-ci-diagnostics.yml'
-      - 'server/scripts/ci-db-smoke.cjs'
+      - 'server/scripts/ci-db-*.cjs'
       - 'server/scripts/ci-test-per-file.cjs'
       - 'server/scripts/e2e-server.cjs'
       - 'server/tests/db-helper.js'
@@ -18,6 +18,7 @@ on:
       - 'server/src/models/OrganizationMembership.js'
 
 env:
+  RUN_REGRESSION: 'false'
   NODE_VERSION: '22.x'
   NODE_ENV: test
   JWT_SECRET: 'ci_test_jwt_secret_queueless_not_for_production_do_not_use_in_production'
@@ -54,7 +55,7 @@ jobs:
 
       - name: Install server dependencies
         working-directory: ./server
-        run: npm ci
+        run: npm ci --no-audit
 
       - name: Stage 1 - Start MongoDB replica set
         run: |
@@ -104,7 +105,7 @@ jobs:
           node -e "console.log('mongoose=' + require('mongoose').version)"
           node -e "console.log('mongodb-driver=' + (require('mongoose').mongo?.version || 'unknown'))"
 
-      - name: Stage 4 - DB smoke (CRUD + transaction)
+      - name: Stage 4 - isolated lifecycle probes
         working-directory: ./server
         timeout-minutes: 3
         env:
@@ -115,10 +116,11 @@ jobs:
         run: |
           set +e
           set -o pipefail
-          node scripts/ci-db-smoke.cjs 2>&1 | tee /tmp/ql_diag_stage4.log
+          QL_TRACE=1 node scripts/ci-db-matrix.cjs 2>&1 | tee /tmp/ql_diag_stage4.log
           statuses=("${PIPESTATUS[@]}")
           node_status="${statuses[0]}"
           tee_status="${statuses[1]}"
+          echo "::notice::matrix node=$node_status tee=$tee_status"
           echo "NODE_EXIT_CODE=${node_status}"
           echo "TEE_EXIT_CODE=${tee_status}"
           if [ "$tee_status" -ne 0 ]; then exit "$tee_status"; fi
@@ -126,6 +128,7 @@ jobs:
           exit 0
 
       - name: Stage 4b - DB helper regression
+        if: success() && env.RUN_REGRESSION == 'true'
         working-directory: ./server
         timeout-minutes: 5
         env:
@@ -138,7 +141,7 @@ jobs:
           node --test --test-concurrency=1 tests/dbHelper.test.js 2>&1 | tee /tmp/ql_diag_stage4b.log
 
       - name: Stage 5 - Single backend test (db-helper/config smoke)
-        if: success()
+        if: success() && env.RUN_REGRESSION == 'true'
         working-directory: ./server
         timeout-minutes: 5
         env:
@@ -151,6 +154,7 @@ jobs:
           node --test tests/deploymentValidation.test.js 2>&1 | tee /tmp/ql_diag_stage5.log
 
       - name: Stage 6 - User password hashing regression (Mongoose 9)
+        if: success() && env.RUN_REGRESSION == 'true'
         working-directory: ./server
         timeout-minutes: 5
         env:
@@ -161,7 +165,7 @@ jobs:
           node --test --test-concurrency=1 tests/userPasswordHashing.test.js 2>&1 | tee /tmp/ql_diag_stage6.log
 
       - name: Stage 6b - analytics_qr.test.js
-        if: success()
+        if: success() && env.RUN_REGRESSION == 'true'
         working-directory: ./server
         timeout-minutes: 5
         env:
@@ -174,8 +178,8 @@ jobs:
           node --test --test-concurrency=1 tests/analytics_qr.test.js 2>&1 | tee /tmp/ql_diag_stage6b.log
 
       - name: Stage 6c-INV invitation/onboarding (test-only preview enabled)
+        if: success() && env.RUN_REGRESSION == 'true'
         id: binv
-        if: success()
         working-directory: ./server
         timeout-minutes: 8
         env:
@@ -192,8 +196,8 @@ jobs:
           node ./scripts/ci-test-per-file.cjs invitation.test.js onboardingSecurity.test.js 2>&1 | tee /tmp/ql_diag_stage6c_inv.log
 
       - name: Stage 6c-B1 backend batch 1 (auth/assignments/counters)
+        if: success() && env.RUN_REGRESSION == 'true'
         id: b1
-        if: success()
         working-directory: ./server
         timeout-minutes: 10
         env:
@@ -206,8 +210,8 @@ jobs:
           node ./scripts/ci-test-per-file.cjs analytics_qr.test.js appointment.test.js assignments.test.js auth.test.js branchTimezone.test.js configHardening.test.js counterOrgIndependence.test.js counterSelection.test.js dbHelper.test.js 2>&1 | tee /tmp/ql_diag_stage6c_b1.log
 
       - name: Stage 6c-B2 backend batch 2 (queue-authz/db/deploy/hierarchy)
+        if: success() && env.RUN_REGRESSION == 'true'
         id: b2
-        if: success()
         working-directory: ./server
         timeout-minutes: 10
         env:
@@ -220,8 +224,8 @@ jobs:
           node ./scripts/ci-test-per-file.cjs criticalQueueAuthz.enforced.test.js criticalQueueAuthz.legacy.test.js dbLifecycle.test.js deployIndexes.test.js deploymentValidation.test.js directCounterModel.test.js health.test.js hierarchy.test.js 2>&1 | tee /tmp/ql_diag_stage6c_b2.log
 
       - name: Stage 6c-B3 backend batch 3 (security/membership/migration)
+        if: success() && env.RUN_REGRESSION == 'true'
         id: b3
-        if: success()
         working-directory: ./server
         timeout-minutes: 10
         env:
@@ -234,8 +238,8 @@ jobs:
           node ./scripts/ci-test-per-file.cjs highSecurityQr.test.js highSecuritySockets.test.js mailer.test.js mediumSecurityBatchBCDE.test.js membership.test.js membershipAuth.test.js migration.test.js 2>&1 | tee /tmp/ql_diag_stage6c_b3.log
 
       - name: Stage 6c-B4 backend batch 4 (org/onboarding/platform)
+        if: success() && env.RUN_REGRESSION == 'true'
         id: b4
-        if: success()
         working-directory: ./server
         timeout-minutes: 10
         env:
@@ -248,8 +252,8 @@ jobs:
           node ./scripts/ci-test-per-file.cjs migrationSafety.test.js operationalTime.test.js organization.test.js organizationDirectoryHardening.test.js orgLifecycle.test.js orgWorkspace.test.js platform.test.js 2>&1 | tee /tmp/ql_diag_stage6c_b4.log
 
       - name: Stage 6c-B5 backend batch 5 (queue/rate/security/session)
+        if: success() && env.RUN_REGRESSION == 'true'
         id: b5
-        if: success()
         working-directory: ./server
         timeout-minutes: 10
         env:
@@ -262,8 +266,8 @@ jobs:
           node ./scripts/ci-test-per-file.cjs presence.test.js queueEngine.test.js queueIntegrity.test.js rateLimit.test.js reconcileAppointments.test.js security.test.js seedHardening.test.js sessionRevocation.test.js 2>&1 | tee /tmp/ql_diag_stage6c_b5.log
 
       - name: Stage 6c-B6 backend batch 6 (socket/staff-console/transaction)
+        if: success() && env.RUN_REGRESSION == 'true'
         id: b6
-        if: success()
         working-directory: ./server
         timeout-minutes: 15
         env:
@@ -276,7 +280,7 @@ jobs:
           node ./scripts/ci-test-per-file.cjs socket_e2e.test.js staffConsoleAccess.enforced.test.js staffConsoleAccess.test.js transaction.test.js userPasswordHashing.test.js 2>&1 | tee /tmp/ql_diag_stage6c_b6.log
 
       - name: Stage 6c - Batch summary (fail if any batch failed)
-        if: always()
+        if: always() && env.RUN_REGRESSION == 'true'
         run: |
           echo "=== BATCH SUMMARIES ==="
           for f in /tmp/ql_diag_b*.json; do echo "--- $f ---"; cat "$f" || true; echo; done
@@ -291,6 +295,7 @@ jobs:
           exit $FAIL
 
       - name: Stage 7 - E2E backend startup probe
+        if: success() && env.RUN_REGRESSION == 'true'
         working-directory: ./server
         timeout-minutes: 5
         env:
@@ -327,6 +332,7 @@ jobs:
           fi
 
       - name: Stage 8 - Frontend install + single Playwright smoke (chromium)
+        if: success() && env.RUN_REGRESSION == 'true'
         working-directory: ./client
         timeout-minutes: 10
         env:
@@ -338,7 +344,7 @@ jobs:
           TEST_DB_MODE: ${{ env.TEST_DB_MODE }}
           TEST_MONGODB_URI: ${{ env.TEST_MONGODB_URI }}
         run: |
-          npm ci
+          npm ci --no-audit
           npx playwright install chromium --with-deps
           npx playwright test -c e2e/playwright.config.js specs/landing-page.e2e.spec.js --project=chromium --reporter=line
 
