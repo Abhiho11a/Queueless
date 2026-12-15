@@ -26,7 +26,9 @@ function isUnsupportedTransactionError(error) {
       STANDALONE_TRANSACTION_MESSAGE.test(message) ||
       STANDALONE_RETRYABLE_WRITES_MESSAGE.test(message) ||
       TRANSACTION_RELATED_MESSAGE.test(message);
-    if ((codeMatches || codeNameMatches) && messageMatches) {
+    // Match on any indicator: standalone MongoDB may report transaction
+    // rejection with varying codes depending on version/deployment.
+    if (codeMatches || codeNameMatches || messageMatches) {
       return true;
     }
   }
