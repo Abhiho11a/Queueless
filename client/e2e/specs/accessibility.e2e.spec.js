@@ -19,7 +19,7 @@ test.describe('Accessibility (axe-core WCAG 2.2 AA)', () => {
 
     const results = await new AxeBuilder({ page })
       .include('main')
-      .tags(['wcag2a', 'wcag2aa', 'section508'])
+      .withTags(['wcag2a', 'wcag2aa', 'section508'])
       .analyze();
 
     const critical = results.violations.filter((v) => v.impact === 'critical');
@@ -34,7 +34,7 @@ test.describe('Accessibility (axe-core WCAG 2.2 AA)', () => {
 
     const results = await new AxeBuilder({ page })
       .include('main')
-      .tags(['wcag2a', 'wcag2aa', 'section508'])
+      .withTags(['wcag2a', 'wcag2aa', 'section508'])
       .analyze();
 
     const critical = results.violations.filter((v) => v.impact === 'critical');
@@ -49,7 +49,7 @@ test.describe('Accessibility (axe-core WCAG 2.2 AA)', () => {
 
     const results = await new AxeBuilder({ page })
       .include('main')
-      .tags(['wcag2a', 'wcag2aa', 'section508'])
+      .withTags(['wcag2a', 'wcag2aa', 'section508'])
       .analyze();
 
     const critical = results.violations.filter((v) => v.impact === 'critical');

@@ -33,7 +33,12 @@ export const test = base.extend({
     page.on('requestfailed', (request) => {
       const errorText = request.failure()?.errorText;
       const requestError = `${request.method()} ${request.url()}: ${errorText || 'unknown failure'}`;
-      if (errorText === 'net::ERR_ABORTED') {
+      // Keep browser cancellations in the attached diagnostics on all engines.
+      const cancelledRead = request.method() === 'GET' && (
+        (testInfo.project.name === 'firefox' && errorText === 'NS_BINDING_ABORTED') ||
+        (testInfo.project.name === 'webkit' && errorText === 'Load request cancelled')
+      );
+      if (errorText === 'net::ERR_ABORTED' || cancelledRead) {
         diagnostics.abortedRequests.push(requestError);
       } else {
         diagnostics.failedRequests.push(requestError);

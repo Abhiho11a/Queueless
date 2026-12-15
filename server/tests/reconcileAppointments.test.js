@@ -80,7 +80,7 @@ describe('reconcileAppointments.js read-only audit', () => {
   });
 
   it('does not create collections or mutate data when run against an empty isolated DB', async () => {
-    const res = spawnSync(process.execPath, [SCRIPT_PATH, '--db', uri], {
+    const res = spawnSync(process.execPath, [SCRIPT_PATH, '--db', testUri], {
       env: { ...process.env, NODE_ENV: 'test' },
       encoding: 'utf8',
     });

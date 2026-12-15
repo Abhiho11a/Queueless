@@ -51,31 +51,6 @@ test.before(async () => {
     status: MEMBERSHIP_STATUS.ACTIVE,
   });
 
-  // Staff (for call-next)
-  const staff = await User.create({
-    name: 'Counter Staff',
-    email: 'staff@directcounter.com',
-    password: 'password123',
-    role: ROLES.STAFF,
-    organizationId: org._id,
-  });
-  await OrganizationMembership.create({
-    userId: staff._id,
-    organizationId: org._id,
-    role: MEMBERSHIP_ROLES.STAFF,
-    status: MEMBERSHIP_STATUS.ACTIVE,
-  });
-
-  const adminLogin = await request(app)
-    .post('/api/auth/login')
-    .send({ email: 'admin@directcounter.com', password: 'password123' });
-  adminToken = adminLogin.body.data.token;
-
-  const staffLogin = await request(app)
-    .post('/api/auth/login')
-    .send({ email: 'staff@directcounter.com', password: 'password123' });
-  staffToken = staffLogin.body.data.token;
-
   // Counters owned directly by the organization (no branch/department/service).
   counterA = await Counter.create({
     organizationId: org._id,
@@ -92,6 +67,32 @@ test.before(async () => {
     description: 'General assistance',
     status: 'ACTIVE',
   });
+
+  // Staff may serve only counter B.
+  const staff = await User.create({
+    name: 'Counter Staff',
+    email: 'staff@directcounter.com',
+    password: 'password123',
+    role: ROLES.STAFF,
+    organizationId: org._id,
+  });
+  await OrganizationMembership.create({
+    userId: staff._id,
+    organizationId: org._id,
+    role: MEMBERSHIP_ROLES.STAFF,
+    counterIds: [counterB._id],
+    status: MEMBERSHIP_STATUS.ACTIVE,
+  });
+
+  const adminLogin = await request(app)
+    .post('/api/auth/login')
+    .send({ email: 'admin@directcounter.com', password: 'password123' });
+  adminToken = adminLogin.body.data.token;
+
+  const staffLogin = await request(app)
+    .post('/api/auth/login')
+    .send({ email: 'staff@directcounter.com', password: 'password123' });
+  staffToken = staffLogin.body.data.token;
 });
 
 test.after(async () => {
