@@ -53,7 +53,9 @@ async function withTransaction(operation, { allowStandaloneFallback = true } = {
   // caller (e.g. counter creation) fails on standalone CI topology.
   if (operationError && allowStandaloneFallback && isUnsupportedTransactionError(operationError)) {
     try { await session.endSession(); } catch { /* ignore cleanup error on fallback path */ }
-    return operation(null);
+    // Call the operation without a session so Mongoose treats it as a plain
+    // non-transactional write (passing null session would be rejected).
+    return operation();
   }
 
   try {
