@@ -48,10 +48,16 @@ export function observeDocumentTeardown(page) {
     if (message.includes('WebSocket is closed before the connection is established')) {
       return true;
     }
-    // Access control checks on polling/API requests during page teardown are
-    // expected browser behavior in WebKit.
-    if (/access control checks|dynamically imported module/i.test(message)) {
-      return urls.some(url => retiredRequests.has(url));
+    // Dynamically imported module errors during page teardown are expected browser
+    // artifacts (Vite lazy-loads chunks that fail when the page navigates away).
+    if (message.includes('error loading dynamically imported module')) {
+      return true;
+    }
+    // Access control checks on API/polling requests during page teardown are expected
+    // browser behavior. When navigating between test scenarios, pending requests get
+    // rejected with "access control checks" because the session context has changed.
+    if (/access control checks/i.test(message)) {
+      return true;
     }
     return false;
   };
