@@ -75,8 +75,9 @@ export default defineConfig({
       },
     },
     {
-      // Frontend (Vite dev, strictPort); REST is proxied and Socket.IO is direct.
-      command: `npm run dev -- --host 127.0.0.1 --port ${FRONTEND_PORT} --strictPort`,
+      // The CI preview serves a prebuilt client to avoid on-demand module
+      // reloads while a browser is navigating. Local E2E still uses Vite dev.
+      command: `npm run ${process.env.E2E_PREBUILT === "1" ? "preview" : "dev"} -- --host 127.0.0.1 --port ${FRONTEND_PORT} --strictPort`,
       cwd: CLIENT_DIR,
       url: `${BASE_URL}/`,
       reuseExistingServer: false,

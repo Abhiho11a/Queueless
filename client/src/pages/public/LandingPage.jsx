@@ -80,7 +80,7 @@ function QueuePreview() {
             <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-sm">C</div>
             <div>
               <p className="text-sm font-bold text-text-primary">CityCare Diagnostics</p>
-              <p className="text-[11px] text-text-muted">General Consultation · Illustrative preview</p>
+              <p className="text-[11px] text-slate-600">General Consultation · Illustrative preview</p>
             </div>
           </div>
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-semibold border border-emerald-200">
@@ -90,14 +90,14 @@ function QueuePreview() {
         <div className="p-5 space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div className="rounded-2xl border border-border-default bg-bg-primary p-4">
-              <p className="text-[11px] font-semibold text-text-muted uppercase tracking-wide">Now serving</p>
+              <p className="text-[11px] font-semibold text-slate-600 uppercase tracking-wide">Now serving</p>
               <p className="text-3xl font-black text-text-primary mt-1 font-mono">{current}</p>
               <p className="text-xs text-emerald-700 mt-2 font-medium">Counter 1 · In service</p>
             </div>
             <div className="rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4">
               <p className="text-[11px] font-semibold text-indigo-600 uppercase tracking-wide">Your token</p>
               <p className="text-3xl font-black text-indigo-700 mt-1 font-mono">A-107</p>
-              <p className="text-xs text-text-muted mt-2">Next: <span className="font-semibold text-text-primary font-mono">{next}</span></p>
+              <p className="text-xs text-slate-600 mt-2">Next: <span className="font-semibold text-text-primary font-mono">{next}</span></p>
             </div>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -109,14 +109,14 @@ function QueuePreview() {
             ].map((s) => (
               <div key={s.label} className="rounded-xl bg-white border border-border-default px-2.5 py-3 text-center">
                 <p className="text-base font-bold text-text-primary">{s.value}</p>
-                <p className="text-[10px] text-text-muted font-medium mt-0.5">{s.label}</p>
+                <p className="text-[10px] text-slate-600 font-medium mt-0.5">{s.label}</p>
               </div>
             ))}
           </div>
           <div className="rounded-2xl border border-border-default p-4">
             <div className="flex items-center justify-between mb-3">
               <p className="text-xs font-semibold text-text-primary">Queue activity</p>
-              <p className="text-[11px] text-text-muted">Updates as staff serves customers</p>
+              <p className="text-[11px] text-slate-600">Updates as staff serves customers</p>
             </div>
             <div className="space-y-2">
               {[
@@ -128,7 +128,7 @@ function QueuePreview() {
                   <div className="flex items-center gap-2.5">
                     <span className={`w-2 h-2 rounded-full ${r.color}`} />
                     <span className="font-mono font-semibold text-text-primary">{r.token}</span>
-                    <span className="text-text-muted text-xs">{r.name}</span>
+                    <span className="text-slate-600 text-xs">{r.name}</span>
                   </div>
                   <span className="text-xs text-text-secondary">{r.state}</span>
                 </div>
@@ -254,7 +254,7 @@ export default function LandingPage() {
                     </div>
                     <div>
                       <p className="text-sm font-semibold text-text-primary">{v.title}</p>
-                      <p className="text-xs text-text-muted mt-0.5">{v.desc}</p>
+                      <p className="text-xs text-slate-600 mt-0.5">{v.desc}</p>
                     </div>
                   </div>
                 ))}
@@ -262,7 +262,7 @@ export default function LandingPage() {
             </div>
             <div className="lg:pl-4">
               <QueuePreview />
-              <p className="text-[11px] text-text-muted mt-3 text-center">* Preview uses illustrative sample data to demonstrate the product experience.</p>
+              <p className="text-[11px] text-slate-600 mt-3 text-center">* Preview uses illustrative sample data to demonstrate the product experience.</p>
             </div>
           </div>
         </div>
@@ -369,11 +369,11 @@ export default function LandingPage() {
                   <f.icon className="w-5 h-5" />
                 </div>
                 <h3 className="mt-4 font-bold text-text-primary text-sm leading-snug">{f.title}</h3>
-                <p className="mt-2 text-xs text-text-muted leading-relaxed">{f.desc}</p>
+                <p className="mt-2 text-xs text-slate-600 leading-relaxed">{f.desc}</p>
               </div>
             ))}
           </div>
-          <p className="mt-6 text-xs text-text-muted">* "Viewing now" counts people currently viewing the relevant page ? not people physically present at the location.</p>
+          <p className="mt-6 text-xs text-slate-600">* "Viewing now" counts people currently viewing the relevant page ? not people physically present at the location.</p>
         </div>
       </section>
 
@@ -399,7 +399,7 @@ export default function LandingPage() {
                 <div className="bg-white border border-border-default rounded-2xl p-4 h-full shadow-sm">
                   <span className="text-xs font-black text-indigo-600">{step.n}</span>
                   <p className="mt-2 font-bold text-sm text-text-primary">{step.title}</p>
-                  <p className="mt-1 text-xs text-text-muted leading-relaxed">{step.desc}</p>
+                  <p className="mt-1 text-xs text-slate-600 leading-relaxed">{step.desc}</p>
                 </div>
                 {i < 7 && <div className="hidden lg:block absolute top-1/2 -right-2 w-4 h-px bg-indigo-200" />}
               </div>
@@ -434,9 +434,9 @@ export default function LandingPage() {
             <div className="bg-white rounded-3xl p-5 text-text-primary shadow-2xl">
               <div className="flex items-center justify-between mb-5">
                 <div>
-                  <p className="text-xs font-semibold text-text-muted uppercase tracking-wide">Organization</p>
+                  <p className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Organization</p>
                   <p className="font-bold text-text-primary">CityCare Diagnostics</p>
-                  <p className="text-xs text-text-muted">Counter: General Consultation ? <span className="text-emerald-600 font-semibold">Available</span></p>
+                  <p className="text-xs text-slate-600">Counter: General Consultation ? <span className="text-emerald-800 font-semibold">Available</span></p>
                 </div>
                 <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-semibold border border-emerald-200">Illustrative</span>
               </div>
@@ -450,7 +450,7 @@ export default function LandingPage() {
                   { label: 'Estimated wait', value: '20 min' },
                 ].map((x) => (
                   <div key={x.label} className="rounded-2xl bg-bg-primary border border-border-default p-4">
-                    <p className="text-[11px] text-text-muted font-semibold uppercase tracking-wide">{x.label}</p>
+                    <p className="text-[11px] text-slate-600 font-semibold uppercase tracking-wide">{x.label}</p>
                     <p className="mt-1 text-2xl font-black text-text-primary">{x.value}</p>
                   </div>
                 ))}
@@ -470,21 +470,21 @@ export default function LandingPage() {
             <div className="order-2 lg:order-1 bg-white border border-border-default rounded-3xl shadow-elevated p-5">
               <div className="flex items-center justify-between mb-4">
                 <div>
-                  <p className="text-xs text-text-muted font-semibold uppercase tracking-wide">Staff console ? illustrative</p>
+                  <p className="text-xs text-slate-600 font-semibold uppercase tracking-wide">Staff console ? illustrative</p>
                   <p className="font-bold text-text-primary">General Consultation Counter</p>
                 </div>
                 <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-semibold border border-emerald-200">Active</span>
               </div>
               <div className="grid grid-cols-3 gap-3 mb-4">
-                <div className="rounded-xl bg-bg-primary border border-border-default p-3 text-center"><p className="text-[11px] text-text-muted">Current</p><p className="text-xl font-black font-mono">A-103</p></div>
-                <div className="rounded-xl bg-bg-primary border border-border-default p-3 text-center"><p className="text-[11px] text-text-muted">Waiting</p><p className="text-xl font-black">4</p></div>
-                <div className="rounded-xl bg-bg-primary border border-border-default p-3 text-center"><p className="text-[11px] text-text-muted">Served today</p><p className="text-xl font-black">18</p></div>
+                <div className="rounded-xl bg-bg-primary border border-border-default p-3 text-center"><p className="text-[11px] text-slate-600">Current</p><p className="text-xl font-black font-mono">A-103</p></div>
+                <div className="rounded-xl bg-bg-primary border border-border-default p-3 text-center"><p className="text-[11px] text-slate-600">Waiting</p><p className="text-xl font-black">4</p></div>
+                <div className="rounded-xl bg-bg-primary border border-border-default p-3 text-center"><p className="text-[11px] text-slate-600">Served today</p><p className="text-xl font-black">18</p></div>
               </div>
               <div className="rounded-2xl border border-indigo-100 bg-indigo-50/50 p-4 mb-4 flex items-center justify-between gap-4 flex-wrap">
                 <div>
                   <p className="text-xs text-indigo-600 font-semibold">Next customer</p>
                   <p className="text-2xl font-black font-mono text-indigo-700">A-104</p>
-                  <p className="text-xs text-text-muted">Walk-in ? waiting 6 min</p>
+                  <p className="text-xs text-slate-600">Walk-in ? waiting 6 min</p>
                 </div>
                 <div className="flex gap-2 flex-wrap">
                   <span className="px-3 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold">Call Next</span>
@@ -497,7 +497,7 @@ export default function LandingPage() {
                   <div key={t} className="flex items-center justify-between px-3 py-2.5 rounded-xl border border-border-default text-sm">
                     <span className="font-mono font-semibold">{t}</span>
                     <div className="flex items-center gap-2">
-                      <span className="text-xs text-text-muted">{st}</span>
+                      <span className="text-xs text-slate-600">{st}</span>
                       <span className="text-[11px] px-2 py-1 rounded-md bg-amber-50 text-amber-700 border border-amber-100">Skip</span>
                       <span className="text-[11px] px-2 py-1 rounded-md bg-rose-50 text-rose-700 border border-rose-100">No-show</span>
                     </div>
@@ -555,14 +555,14 @@ export default function LandingPage() {
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <p className="font-bold text-sm text-text-primary">{c.name}</p>
-                      <p className="text-[11px] text-text-muted">{c.cat}</p>
+                      <p className="text-[11px] text-slate-600">{c.cat}</p>
                     </div>
                     <span className={`text-[10px] px-2 py-0.5 rounded-full border font-semibold ${c.status === 'Active' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200'}`}>{c.status}</span>
                   </div>
                   <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-                    <div><p className="text-sm font-bold text-text-primary">{c.waiting}</p><p className="text-[10px] text-text-muted">Waiting</p></div>
-                    <div><p className="text-sm font-bold text-text-primary">{c.cap}</p><p className="text-[10px] text-text-muted">Capacity</p></div>
-                    <div><p className="text-sm font-bold text-text-primary">{c.avg}</p><p className="text-[10px] text-text-muted">Avg time</p></div>
+                    <div><p className="text-sm font-bold text-text-primary">{c.waiting}</p><p className="text-[10px] text-slate-600">Waiting</p></div>
+                    <div><p className="text-sm font-bold text-text-primary">{c.cap}</p><p className="text-[10px] text-slate-600">Capacity</p></div>
+                    <div><p className="text-sm font-bold text-text-primary">{c.avg}</p><p className="text-[10px] text-slate-600">Avg time</p></div>
                   </div>
                 </div>
               ))}
@@ -595,7 +595,7 @@ export default function LandingPage() {
                   <div key={t} className="flex items-start gap-2.5 text-sm text-text-secondary"><Sparkles className="w-4 h-4 text-indigo-500 mt-0.5 shrink-0" />{t}</div>
                 ))}
               </div>
-              <p className="mt-5 text-xs text-text-muted">QueueLess is built to support these capabilities; claims above reflect roadmap direction, not a custom-trained AI model.</p>
+              <p className="mt-5 text-xs text-slate-600">QueueLess is built to support these capabilities; claims above reflect roadmap direction, not a custom-trained AI model.</p>
             </div>
           </div>
         </div>
@@ -621,7 +621,7 @@ export default function LandingPage() {
               <div key={ind.name} className="rounded-2xl border border-border-default bg-[#FBFCFE] p-6 hover:shadow-elevated transition-shadow">
                 <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${ind.color}`}><ind.icon className="w-6 h-6" /></div>
                 <h3 className="mt-4 font-bold text-text-primary">{ind.name}</h3>
-                <p className="mt-2 text-sm text-text-muted leading-relaxed">{ind.desc}</p>
+                <p className="mt-2 text-sm text-slate-600 leading-relaxed">{ind.desc}</p>
               </div>
             ))}
           </div>
@@ -639,7 +639,7 @@ export default function LandingPage() {
             <div className="min-w-[640px]">
             <div className="grid grid-cols-3 bg-slate-50 border-b border-border-default text-sm font-bold text-text-primary">
               <div className="p-4 sm:p-5">Capability</div>
-              <div className="p-4 sm:p-5 border-l border-border-default text-text-muted">Traditional queues</div>
+              <div className="p-4 sm:p-5 border-l border-border-default text-slate-600">Traditional queues</div>
               <div className="p-4 sm:p-5 border-l border-border-default text-indigo-700">QueueLess</div>
             </div>
             {[
@@ -654,7 +654,7 @@ export default function LandingPage() {
             ].map((row) => (
               <div key={row[0]} className="grid grid-cols-3 border-b border-border-default last:border-b-0 text-sm">
                 <div className="p-4 sm:p-5 font-medium text-text-primary">{row[0]}</div>
-                <div className="p-4 sm:p-5 border-l border-border-default text-text-muted">{row[1]}</div>
+                <div className="p-4 sm:p-5 border-l border-border-default text-slate-600">{row[1]}</div>
                 <div className="p-4 sm:p-5 border-l border-border-default text-text-secondary font-medium">{row[2]}</div>
               </div>
             ))}
@@ -692,12 +692,12 @@ export default function LandingPage() {
                 <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-blue-500 text-white flex items-center justify-center font-black">Q</div>
                 <span className="text-lg font-extrabold tracking-tight text-text-primary">QueueLess</span>
               </div>
-              <p className="mt-4 text-sm text-text-muted max-w-sm leading-relaxed">A smart digital queue and appointment management platform that helps organizations serve people with clarity and speed.</p>
+              <p className="mt-4 text-sm text-slate-600 max-w-sm leading-relaxed">A smart digital queue and appointment management platform that helps organizations serve people with clarity and speed.</p>
               <p className="mt-4 text-sm font-medium text-indigo-600">Wait Less. Know More. Serve Smarter.</p>
             </div>
             <div>
               <p className="text-sm font-bold text-text-primary mb-3">Product</p>
-              <div className="space-y-2 text-sm text-text-muted">
+              <div className="space-y-2 text-sm text-slate-600">
                 <button onClick={() => scrollTo('#features')} className="block hover:text-text-primary">Features</button>
                 <button onClick={() => scrollTo('#how-it-works')} className="block hover:text-text-primary">How It Works</button>
                 <button onClick={() => scrollTo('#solutions')} className="block hover:text-text-primary">Solutions</button>
@@ -705,14 +705,14 @@ export default function LandingPage() {
             </div>
             <div>
               <p className="text-sm font-bold text-text-primary mb-3">Account</p>
-              <div className="space-y-2 text-sm text-text-muted">
+              <div className="space-y-2 text-sm text-slate-600">
                 <Link to="/login" className="block hover:text-text-primary">Log in</Link>
                 <Link to="/register" className="block hover:text-text-primary">Get Started</Link>
                 <Link to="/directory" className="block hover:text-text-primary">Explore Organizations</Link>
               </div>
             </div>
           </div>
-          <div className="mt-10 pt-6 border-t border-border-default flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-text-muted">
+          <div className="mt-10 pt-6 border-t border-border-default flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600">
             <p>? {new Date().getFullYear()} QueueLess. All rights reserved.</p>
             <p>Built for smarter service operations.</p>
           </div>

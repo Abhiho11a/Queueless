@@ -131,12 +131,41 @@ jobs:
         env:
           ENGINE: ${{ matrix.engine }}
           INVITATION_PREVIEW_ENABLED: 'false'
+          E2E_PREBUILT: '1'
+          VITE_API_URL: /api
+          VITE_API_PROXY_TARGET: http://127.0.0.1:5055
+          VITE_SOCKET_URL: http://127.0.0.1:5174
         run: |
           set -o pipefail
+          NODE_ENV=development npx vite build --mode e2e
           PLAYWRIGHT_JSON_OUTPUT_FILE=/tmp/ql-playwright.json npx playwright test -c e2e/playwright.config.js --project="$ENGINE" accessibility.e2e.spec.js appointment-management.e2e.spec.js customer-realtime.e2e.spec.js functional.e2e.spec.js operations.e2e.spec.js queueless.e2e.spec.js --reporter=list,json 2>&1 | tee /tmp/ql_diag_browsers.log
       - name: Publish browser totals
         if: always()
         run: node server/scripts/ci-db-results.cjs
+      - name: Publish failed case summaries
+        if: always()
+        working-directory: client
+        run: |
+          node --input-type=commonjs <<'JS'
+          const fs = require('node:fs');
+          if (!fs.existsSync('/tmp/ql-playwright.json')) process.exitCode = 1;
+          else {
+            const report = JSON.parse(fs.readFileSync('/tmp/ql-playwright.json'));
+            const labels = ['access control checks', 'WebSocket is closed', 'dynamically imported module', 'NS_BINDING_ABORTED', 'Load request cancelled', 'strict mode violation', 'timed out', 'ticket:called', 'ticket:completed', '404', '429', '500', 'NetworkError', 'TypeError', 'color-contrast', 'Failed to fetch', 'aborted', 'Browser diagnostics', 'Target closed'];
+            const failures = [];
+            function visit(suite) {
+              for (const spec of suite.specs || []) for (const test of spec.tests) for (const result of test.results) {
+                if (!result.error) continue;
+                const message = result.error.message || '';
+                const colors = [...new Set(message.match(/(?:foreground|background) color: #[\da-f]{6}/gi))].slice(0, 12);
+                failures.push([spec.file + ':' + spec.line, labels.filter(label => message.toLowerCase().includes(label.toLowerCase())), colors]);
+              }
+              for (const child of suite.suites || []) visit(child);
+            }
+            report.suites.forEach(visit);
+            console.log('::notice::Focused browser errors ' + JSON.stringify(failures));
+          }
+          JS
       - uses: actions/upload-artifact@v4
         if: always()
         with:
