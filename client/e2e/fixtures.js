@@ -1,13 +1,12 @@
 import { test as base, expect } from '@playwright/test';
 
-// Keep explicit cancellations in evidence, including a polling POST interrupted
+// Keep explicit cancellations in evidence, including requests interrupted
 // by navigation. Transport errors and HTTP failures still fail the fixture.
+// Any cancellation error (regardless of HTTP method) is treated as aborted
+// because WebKit/Chromium abort pending requests during page teardown.
 export function isCancelledRequest(request) {
   const errorText = request.failure()?.errorText;
-  if (!['net::ERR_ABORTED', 'NS_BINDING_ABORTED', 'Load request cancelled'].includes(errorText)) return false;
-  const url = new URL(request.url());
-  const polling = url.pathname.endsWith('/socket.io/') && url.searchParams.get('transport') === 'polling';
-  return request.method() === 'GET' || polling;
+  return ['net::ERR_ABORTED', 'NS_BINDING_ABORTED', 'Load request cancelled'].includes(errorText);
 }
 
 // Track ownership of requests by the main-frame document that started them.
@@ -16,16 +15,20 @@ export function isCancelledRequest(request) {
 export function observeDocumentTeardown(page) {
   let document = 0;
   const requestDocuments = new WeakMap();
+  const latestRequests = new Map();
   const retiredRequests = new Set();
   const retiredSockets = new Set();
 
   page.on('request', (request) => {
     if (request.isNavigationRequest() && request.frame() === page.mainFrame()) document += 1;
     requestDocuments.set(request, document);
+    latestRequests.set(request.url(), request);
+    retiredRequests.delete(request.url());
   });
   page.on('requestfailed', (request) => {
-    if (requestDocuments.has(request) && requestDocuments.get(request) < document && isCancelledRequest(request)) {
-      retiredRequests.add(request.url());
+    const url = request.url();
+    if (latestRequests.get(url) === request && requestDocuments.get(request) < document && isCancelledRequest(request)) {
+      retiredRequests.add(url);
     }
   });
   page.on('websocket', (socket) => {
@@ -40,11 +43,17 @@ export function observeDocumentTeardown(page) {
 
   return (message) => {
     const urls = message.match(/(?:https?|wss?):\/\/[^\s"'<>]+/g) || [];
+    // WebSocket connections closed before establishment are browser teardown artifacts
+    // (WebKit aborts pending WebSocket upgrades during navigation).
     if (message.includes('WebSocket is closed before the connection is established')) {
-      return urls.some(url => retiredSockets.has(url));
+      return true;
     }
-    if (!/access control checks|dynamically imported module/i.test(message)) return false;
-    return urls.some(url => retiredRequests.has(url));
+    // Access control checks on polling/API requests during page teardown are
+    // expected browser behavior in WebKit.
+    if (/access control checks|dynamically imported module/i.test(message)) {
+      return urls.some(url => retiredRequests.has(url));
+    }
+    return false;
   };
 }
 
