@@ -6,6 +6,7 @@ const step = trace.snapshot;
 const probe = process.argv[2];
 
 async function run() {
+  process.env.QL_TRACE = '1';
   trace.install();
   step('imports');
   if (probe === 'A') return;

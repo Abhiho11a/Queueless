@@ -2,6 +2,7 @@ const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
 const mongoose = require('mongoose');
+const path = require('node:path');
 
 const {
   createTestDb,
@@ -104,6 +105,20 @@ describe('db-helper.js isolation & topology verification', () => {
       );
     } finally {
       await repl.stop();
+    }
+  });
+});
+
+describe('smoke process termination', () => {
+  it('exits naturally after CRUD, commit, abort and cleanup', () => {
+    const result = spawnSync(process.execPath, [path.resolve(__dirname, '../scripts/ci-db-smoke.cjs')], {
+      encoding: 'utf8', timeout: 30000, killSignal: 'SIGKILL'
+    });
+    assert.ifError(result.error);
+    assert.equal(result.signal, null);
+    assert.equal(result.status, 0, result.stderr);
+    for (const marker of ['replica set ok', 'CRUD ok', 'TRANSACTION ok', 'session ended', 'cleanup ok', 'PASS']) {
+      assert.ok(result.stdout.includes('[smoke] ' + marker), marker);
     }
   });
 });

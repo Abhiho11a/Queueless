@@ -15,41 +15,31 @@ async function main() {
   const started = Date.now();
   step('helper-start');
   // Transaction smoke requires a replica-set-capable endpoint/helper.
-  const db = await createTestReplSet({ dbName: `ci_smoke_${Date.now()}` });
-  if (mongoose.connection.readyState !== 1) {
-    step('main-connect');
-    await mongoose.connect(db.uri, {
-      serverSelectionTimeoutMS: 20000,
-      connectTimeoutMS: 20000,
-    });
-  }
-  console.log('[smoke] connected mode=' + db.mode);
-  console.log('[smoke] mongoose.readyState=' + mongoose.connection.readyState);
-  console.log('[smoke] dbName=' + mongoose.connection.name);
-
-  const admin = mongoose.connection.db.admin();
-  const ping = await admin.ping();
-  console.log('[smoke] ping=' + JSON.stringify(ping));
-
-  let hello = null;
+  if (mongoose.connection.readyState !== 0) throw new Error('Expected a fresh process');
+  const db = await createTestReplSet({ dbName: 'queueless_smoke' });
   try {
-    hello = await mongoose.connection.db.command({ hello: 1 });
-  } catch (e) {
-    hello = { error: e.message };
+    await exercise(db);
+  } finally {
+    step('helper-stop');
+    await db.stop();
+    step('helper-stopped');
   }
-  const helloSummary = {
-    ok: hello.ok,
-    isWritablePrimary: hello.isWritablePrimary,
-    secondary: hello.secondary,
-    setName: hello.setName,
-    hosts: hello.hosts,
-    primary: hello.primary,
-    me: hello.me,
-    msg: hello.msg,
-    error: hello.error,
-  };
-  console.log('[smoke] hello=' + JSON.stringify(helloSummary));
+  if (mongoose.connection.readyState !== 0) throw new Error('Still connected');
+  console.log('[smoke] cleanup ok');
+  console.log('[smoke] durationMs=' + (Date.now() - started));
+  console.log('[smoke] PASS');
+}
 
+async function exercise(db) {
+  step('main-connect');
+  await mongoose.connect(db.uri, { serverSelectionTimeoutMS: 8000 });
+  step('main-connected');
+  const conn = mongoose.connection;
+  if (conn.name !== db.dbName) throw new Error('Wrong database');
+  await conn.db.admin().ping();
+  const hello = await conn.db.admin().command({ hello: 1 });
+  if (!hello.setName || !hello.isWritablePrimary) throw new Error('Expected writable replica set');
+  console.log('[smoke] replica set ok');
   step('crud-start');
   // CRUD
   const Smoke = mongoose.model('CiSmoke_' + Date.now(), new mongoose.Schema({ name: String, n: Number }, { timestamps: true }));
@@ -63,6 +53,7 @@ async function main() {
   const gone = await Smoke.findById(created._id).lean();
   if (gone) throw new Error('CRUD delete failed');
   console.log('[smoke] CRUD ok');
+  step('crud-complete');
 
   // Transaction smoke (requires replica set)
   const Tx = mongoose.model('CiTx_' + Date.now(), new mongoose.Schema({ name: String }, { timestamps: true }));
@@ -92,26 +83,8 @@ async function main() {
     step('endSession-start');
     await session.endSession();
     step('endSession-complete');
+    console.log('[smoke] session ended');
   }
-
-  step('helper-stop');
-  await db.stop();
-  step('helper-stopped');
-  console.log('[smoke] disconnected');
-  console.log('[smoke] durationMs=' + (Date.now() - started));
-
-  // Diagnostic: surface any handles keeping the process alive (do NOT force-exit).
-  const handles = process._getActiveHandles().map((h) => {
-    const name = h && h.constructor ? h.constructor.name : typeof h;
-    const fd = (h && typeof h.fd === 'number') ? h.fd : undefined;
-    return fd === undefined ? name : `${name}(fd=${fd})`;
-  });
-  const reqs = process._getActiveRequests().map((r) => (r && r.constructor ? r.constructor.name : typeof r));
-  const conns = (mongoose.connections || []).map((c) => ({ readyState: c.readyState, name: c.name || null }));
-  console.log('[smoke] mongooseConnections=' + JSON.stringify(conns));
-  console.log('[smoke] activeHandles=' + JSON.stringify(handles));
-  console.log('[smoke] activeRequests=' + JSON.stringify(reqs));
-  console.log('[smoke] PASS');
 }
 
 module.exports = main;

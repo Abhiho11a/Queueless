@@ -60,8 +60,9 @@ function assertSafeTestDbName(dbName) {
 
 async function verifyTopology(uri, expectedTopology) {
   trace('topology-start');
-  const conn = await mongoose.createConnection(uri, { serverSelectionTimeoutMS: 8000 }).asPromise();
+  const conn = mongoose.createConnection();
   try {
+    await conn.openUri(uri, { serverSelectionTimeoutMS: 8000 });
     trace('topology-connected');
     const hello = await conn.db.admin().command({ hello: 1 });
     if (expectedTopology === 'standalone') {
@@ -84,13 +85,9 @@ async function verifyTopology(uri, expectedTopology) {
     }
     return { setName: hello.setName || null, isWritablePrimary: Boolean(hello.isWritablePrimary || hello.ismaster) };
   } finally {
-    try {
-      trace('topology-closing');
-      await conn.close(true);
-      trace('topology-closed');
-    } catch {
-      try { await conn.destroy(); } catch { /* ignore cleanup error */ }
-    }
+    trace('topology-closing');
+    await conn.destroy();
+    trace('topology-closed');
   }
 }
 const TEST_DB_MODES = Object.freeze({
@@ -122,6 +119,47 @@ function resolveTestDbMode() {
   return TEST_DB_MODES.MEMORY;
 }
 
+// A suite may already have disconnected its default or independent connection.
+// Never close someone else's client. Only the generated name on the supplied
+// test endpoint is eligible for cleanup.
+function makeStop(mode, uri, dbName, memoryServer) {
+  let stopping;
+  async function stop() {
+    const errors = [];
+    const attempt = async (label, fn) => {
+      trace(label + '-start');
+      try { await fn(); trace(label + '-complete'); }
+      catch (error) {
+        console.error('[cleanup-error]', label, error.name, error.code);
+        errors.push(error);
+      }
+    };
+    const conn = mongoose.connection;
+    const target = new URL(uri);
+    const owned = conn.name === dbName && conn.host === target.hostname &&
+      conn.port === Number(target.port || 27017);
+    if (mode === TEST_DB_MODES.URI) {
+      await attempt('drop', async () => {
+        assertSafeTestDbName(dbName);
+        if (target.pathname !== '/' + dbName) throw new Error('Unexpected test database path');
+        if (owned && conn.readyState === 1 && conn.db.databaseName === dbName) {
+          await conn.dropDatabase();
+          return;
+        }
+        const client = new mongoose.mongo.MongoClient(uri, { serverSelectionTimeoutMS: 8000 });
+        try {
+          await client.connect();
+          await client.db(dbName).dropDatabase();
+        } finally { await client.close(); }
+      });
+    }
+    if (owned && conn.readyState !== 0) await attempt('disconnect', () => conn.close());
+    if (memoryServer) await attempt('memory-stop', () => memoryServer.stop());
+    if (errors.length) throw new AggregateError(errors, 'Test database cleanup failed');
+  }
+  return () => (stopping ||= stop());
+}
+
 /**
  * Create and start the test database connection.
  *
@@ -151,6 +189,7 @@ async function createTestDb({ dbName = 'queueless_test' } = {}) {
       );
     }
     // Use an isolated per-test database name (same isolation as memory mode).
+    assertSafeTestDbName(actualDbName);
     uri = withDbName(baseUri, actualDbName);
     await verifyTopology(uri, 'standalone');
     // No memory server to manage in URI mode.
@@ -160,49 +199,7 @@ async function createTestDb({ dbName = 'queueless_test' } = {}) {
     uri = mongoServer.getUri(actualDbName);
   }
 
-  const stop = async () => {
-    try {
-      if (mongoose.connection.readyState !== 0) {
-        // In URI mode, drop only this isolated test DB to prevent cross-run collisions.
-        if (mode === TEST_DB_MODES.URI) {
-          const connectedName = mongoose.connection.name;
-          trace('validate-generated-name');
-          assertSafeTestDbName(actualDbName);
-          if (connectedName && connectedName !== actualDbName) {
-            // Do not drop an unexpected database.
-            console.warn(`[db-helper] skip drop: connected db "${connectedName}" != expected "${actualDbName}"`);
-          } else {
-            try {
-              trace('drop-start');
-              await mongoose.connection.dropDatabase();
-              trace('drop-complete');
-            } catch (e) {
-              console.warn(`[db-helper] dropDatabase warning for ${actualDbName}: ${e.message}`);
-            }
-          }
-        }
-      }
-      // Always disconnect/close all connections (including any temp connections).
-      trace('disconnect-start');
-      try { await mongoose.disconnect(); } catch {}
-      trace('disconnect-complete');
-      for (const conn of mongoose.connections) {
-        try {
-          if (conn.readyState !== 0) await conn.close(true);
-        } catch {}
-      }
-    } catch (err) {
-      if (process.env.QL_TRACE) console.error('[cleanup-error]', err.message.startsWith('[db-helper] Refusing') ? 'unsafe-name' : err.name);
-    }
-    if (mongoServer) {
-      try {
-        await mongoServer.stop();
-      } catch {
-        // Ignore stop errors during teardown.
-      }
-    }
-  };
-
+  const stop = makeStop(mode, uri, actualDbName, mongoServer);
   return { uri, stop, mode, mongoServer, dbName: actualDbName };
 }
 
@@ -229,6 +226,7 @@ async function createTestReplSet({ dbName = 'queueless_test' } = {}) {
         '[db-helper] Test MongoDB URI appears to target a production database. Refusing to connect.'
       );
     }
+    assertSafeTestDbName(actualDbName);
     uri = withDbName(baseUri, actualDbName);
     await verifyTopology(uri, 'replset');
   } else {
@@ -239,46 +237,7 @@ async function createTestReplSet({ dbName = 'queueless_test' } = {}) {
     uri = replSet.getUri(actualDbName);
   }
 
-  const stop = async () => {
-    try {
-      if (mongoose.connection.readyState !== 0) {
-        if (mode === TEST_DB_MODES.URI) {
-          const connectedName = mongoose.connection.name;
-          trace('validate-generated-name');
-          assertSafeTestDbName(actualDbName);
-          if (connectedName && connectedName !== actualDbName) {
-            console.warn(`[db-helper] skip drop: connected db "${connectedName}" != expected "${actualDbName}"`);
-          } else {
-            try {
-              trace('drop-start');
-              await mongoose.connection.dropDatabase();
-              trace('drop-complete');
-            } catch (e) {
-              console.warn(`[db-helper] dropDatabase warning for ${actualDbName}: ${e.message}`);
-            }
-          }
-        }
-      }
-      trace('disconnect-start');
-      try { await mongoose.disconnect(); } catch {}
-      trace('disconnect-complete');
-      for (const conn of mongoose.connections) {
-        try {
-          if (conn.readyState !== 0) await conn.close(true);
-        } catch {}
-      }
-    } catch (err) {
-      if (process.env.QL_TRACE) console.error('[cleanup-error]', err.message.startsWith('[db-helper] Refusing') ? 'unsafe-name' : err.name);
-    }
-    if (replSet) {
-      try {
-        await replSet.stop();
-      } catch {
-        // Ignore stop errors during teardown.
-      }
-    }
-  };
-
+  const stop = makeStop(mode, uri, actualDbName, replSet);
   return { uri, stop, mode, replSet, dbName: actualDbName };
 }
 

@@ -323,12 +323,12 @@ function shutdown() {
       }));
     }
 
-    await attemptCleanup(() => mongoose.disconnect());
-
     if (stopTestDb) {
       const stopFn = stopTestDb;
       stopTestDb = null;
       await attemptCleanup(() => stopFn());
+    } else {
+      await attemptCleanup(() => mongoose.disconnect());
     }
 
     serverReady = false;
