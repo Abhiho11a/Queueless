@@ -18,12 +18,12 @@ on:
       - 'server/src/models/OrganizationMembership.js'
 
 env:
-  RUN_REGRESSION: 'false'
+  RUN_REGRESSION: 'true'
   NODE_VERSION: '22.x'
   NODE_ENV: test
   JWT_SECRET: 'ci_test_jwt_secret_queueless_not_for_production_do_not_use_in_production'
   MEMBERSHIP_AUTH_MODE: ENFORCED
-  INVITATION_PREVIEW_ENABLED: 'false'
+  # Use test defaults. Production subprocesses must never inherit a forced preview flag.
   TEST_DB_MODE: uri
   # Replica-set endpoint (transactions / RS-required tests)
   TEST_MONGODB_URI: mongodb://127.0.0.1:27017/queueless_diag?replicaSet=rs0
@@ -60,7 +60,7 @@ jobs:
       - name: Stage 1 - Start MongoDB replica set
         run: |
           set -euo pipefail
-          docker run -d --name mongo-test -p 27017:27017 mongo:7 --replSet rs0 --bind_ip_all
+          docker run -d --name mongo-test -p 127.0.0.1:27017:27017 mongo:7 --replSet rs0 --bind_ip_all
           for i in $(seq 1 30); do
             if docker exec mongo-test mongosh --quiet --eval "db.runCommand({ping:1}).ok" 2>/dev/null | grep -q 1; then
               echo "MongoDB is up"; break
@@ -80,7 +80,7 @@ jobs:
       - name: Stage 1b - Start standalone MongoDB (for fallback/standalone tests)
         run: |
           set -euo pipefail
-          docker run -d --name mongo-standalone -p 27018:27017 mongo:7 --bind_ip_all
+          docker run -d --name mongo-standalone -p 127.0.0.1:27018:27017 mongo:7 --bind_ip_all
           for i in $(seq 1 30); do
             if docker exec mongo-standalone mongosh --quiet --eval "db.runCommand({ping:1}).ok" 2>/dev/null | grep -q 1; then
               echo "Standalone MongoDB is up"; break
@@ -140,8 +140,17 @@ jobs:
           set -o pipefail
           node --test --test-concurrency=1 tests/dbHelper.test.js 2>&1 | tee /tmp/ql_diag_stage4b.log
 
-      - name: Stage 5 - Single backend test (db-helper/config smoke)
+      - name: Stage 4c - Replica set and standalone transactions
+        id: foundations
         if: success() && env.RUN_REGRESSION == 'true'
+        working-directory: ./server
+        timeout-minutes: 5
+        run: |
+          set -o pipefail
+          node --test --test-concurrency=1 tests/transaction.test.js 2>&1 | tee /tmp/ql_diag_transactions.log
+
+      - name: Stage 5 - Single backend test (db-helper/config smoke)
+        if: ${{ !cancelled() && steps.foundations.outcome == 'success' }}
         working-directory: ./server
         timeout-minutes: 5
         env:
@@ -154,7 +163,7 @@ jobs:
           node --test tests/deploymentValidation.test.js 2>&1 | tee /tmp/ql_diag_stage5.log
 
       - name: Stage 6 - User password hashing regression (Mongoose 9)
-        if: success() && env.RUN_REGRESSION == 'true'
+        if: ${{ !cancelled() && steps.foundations.outcome == 'success' }}
         working-directory: ./server
         timeout-minutes: 5
         env:
@@ -165,7 +174,7 @@ jobs:
           node --test --test-concurrency=1 tests/userPasswordHashing.test.js 2>&1 | tee /tmp/ql_diag_stage6.log
 
       - name: Stage 6b - analytics_qr.test.js
-        if: success() && env.RUN_REGRESSION == 'true'
+        if: ${{ !cancelled() && steps.foundations.outcome == 'success' }}
         working-directory: ./server
         timeout-minutes: 5
         env:
@@ -177,8 +186,16 @@ jobs:
           set -o pipefail
           node --test --test-concurrency=1 tests/analytics_qr.test.js 2>&1 | tee /tmp/ql_diag_stage6b.log
 
+      - name: Stage 6b - Hierarchy and membership
+        if: ${{ !cancelled() && steps.foundations.outcome == 'success' }}
+        working-directory: ./server
+        timeout-minutes: 5
+        run: |
+          set -o pipefail
+          node --test --test-concurrency=1 tests/hierarchy.test.js tests/membership.test.js tests/membershipAuth.test.js 2>&1 | tee /tmp/ql_diag_membership.log
+
       - name: Stage 6c-INV invitation/onboarding (test-only preview enabled)
-        if: success() && env.RUN_REGRESSION == 'true'
+        if: ${{ !cancelled() && steps.foundations.outcome == 'success' }}
         id: binv
         working-directory: ./server
         timeout-minutes: 8
@@ -196,7 +213,7 @@ jobs:
           node ./scripts/ci-test-per-file.cjs invitation.test.js onboardingSecurity.test.js 2>&1 | tee /tmp/ql_diag_stage6c_inv.log
 
       - name: Stage 6c-B1 backend batch 1 (auth/assignments/counters)
-        if: success() && env.RUN_REGRESSION == 'true'
+        if: ${{ !cancelled() && steps.foundations.outcome == 'success' }}
         id: b1
         working-directory: ./server
         timeout-minutes: 10
@@ -210,7 +227,7 @@ jobs:
           node ./scripts/ci-test-per-file.cjs analytics_qr.test.js appointment.test.js assignments.test.js auth.test.js branchTimezone.test.js configHardening.test.js counterOrgIndependence.test.js counterSelection.test.js dbHelper.test.js 2>&1 | tee /tmp/ql_diag_stage6c_b1.log
 
       - name: Stage 6c-B2 backend batch 2 (queue-authz/db/deploy/hierarchy)
-        if: success() && env.RUN_REGRESSION == 'true'
+        if: ${{ !cancelled() && steps.foundations.outcome == 'success' }}
         id: b2
         working-directory: ./server
         timeout-minutes: 10
@@ -224,7 +241,7 @@ jobs:
           node ./scripts/ci-test-per-file.cjs criticalQueueAuthz.enforced.test.js criticalQueueAuthz.legacy.test.js dbLifecycle.test.js deployIndexes.test.js deploymentValidation.test.js directCounterModel.test.js health.test.js hierarchy.test.js 2>&1 | tee /tmp/ql_diag_stage6c_b2.log
 
       - name: Stage 6c-B3 backend batch 3 (security/membership/migration)
-        if: success() && env.RUN_REGRESSION == 'true'
+        if: ${{ !cancelled() && steps.foundations.outcome == 'success' }}
         id: b3
         working-directory: ./server
         timeout-minutes: 10
@@ -238,7 +255,7 @@ jobs:
           node ./scripts/ci-test-per-file.cjs highSecurityQr.test.js highSecuritySockets.test.js mailer.test.js mediumSecurityBatchBCDE.test.js membership.test.js membershipAuth.test.js migration.test.js 2>&1 | tee /tmp/ql_diag_stage6c_b3.log
 
       - name: Stage 6c-B4 backend batch 4 (org/onboarding/platform)
-        if: success() && env.RUN_REGRESSION == 'true'
+        if: ${{ !cancelled() && steps.foundations.outcome == 'success' }}
         id: b4
         working-directory: ./server
         timeout-minutes: 10
@@ -252,7 +269,7 @@ jobs:
           node ./scripts/ci-test-per-file.cjs migrationSafety.test.js operationalTime.test.js organization.test.js organizationDirectoryHardening.test.js orgLifecycle.test.js orgWorkspace.test.js platform.test.js 2>&1 | tee /tmp/ql_diag_stage6c_b4.log
 
       - name: Stage 6c-B5 backend batch 5 (queue/rate/security/session)
-        if: success() && env.RUN_REGRESSION == 'true'
+        if: ${{ !cancelled() && steps.foundations.outcome == 'success' }}
         id: b5
         working-directory: ./server
         timeout-minutes: 10
@@ -266,7 +283,7 @@ jobs:
           node ./scripts/ci-test-per-file.cjs presence.test.js queueEngine.test.js queueIntegrity.test.js rateLimit.test.js reconcileAppointments.test.js security.test.js seedHardening.test.js sessionRevocation.test.js 2>&1 | tee /tmp/ql_diag_stage6c_b5.log
 
       - name: Stage 6c-B6 backend batch 6 (socket/staff-console/transaction)
-        if: success() && env.RUN_REGRESSION == 'true'
+        if: ${{ !cancelled() && steps.foundations.outcome == 'success' }}
         id: b6
         working-directory: ./server
         timeout-minutes: 15
@@ -280,7 +297,7 @@ jobs:
           node ./scripts/ci-test-per-file.cjs socket_e2e.test.js staffConsoleAccess.enforced.test.js staffConsoleAccess.test.js transaction.test.js userPasswordHashing.test.js 2>&1 | tee /tmp/ql_diag_stage6c_b6.log
 
       - name: Stage 6c - Batch summary (fail if any batch failed)
-        if: always() && env.RUN_REGRESSION == 'true'
+        if: ${{ !cancelled() && steps.foundations.outcome == 'success' }}
         run: |
           echo "=== BATCH SUMMARIES ==="
           for f in /tmp/ql_diag_b*.json; do echo "--- $f ---"; cat "$f" || true; echo; done
@@ -294,8 +311,17 @@ jobs:
           if [ "${{ steps.binv.outcome }}" != "success" ]; then echo "FAIL_INV outcome=${{ steps.binv.outcome }}"; FAIL=1; fi
           exit $FAIL
 
+      - name: Stage 6d - Complete backend suite
+        if: ${{ !cancelled() && steps.foundations.outcome == 'success' }}
+        working-directory: ./server
+        timeout-minutes: 15
+        run: |
+          set -o pipefail
+          npm test 2>&1 | sed -E 's#(mongodb(\+srv)?://)[^ ]+#REDACTED_DB#g; s#([?&]token=)[^ ]+#REDACTED_TOKEN#g' | tee /tmp/ql_diag_backend.log
+
       - name: Stage 7 - E2E backend startup probe
-        if: success() && env.RUN_REGRESSION == 'true'
+        id: readiness
+        if: ${{ !cancelled() && steps.foundations.outcome == 'success' }}
         working-directory: ./server
         timeout-minutes: 5
         env:
@@ -323,16 +349,18 @@ jobs:
           cat /tmp/ql_health.json || true
           echo "=== server log (tail) ==="
           tail -n 200 /tmp/ql_e2e_server.log || true
-          # Stop the probe server so Playwright can start its own on the same port.
-          if [ -f /tmp/ql_e2e_server.pid ]; then kill "$(cat /tmp/ql_e2e_server.pid)" 2>/dev/null || true; fi
-          sleep 1
+          pid=$(cat /tmp/ql_e2e_server.pid)
+          if kill -0 "$pid" 2>/dev/null; then kill -TERM "$pid"; fi
+          wait "$pid"
+          echo "::notice::E2E health=$READY shutdown=0"
           if [ "$READY" != "1" ]; then
             echo "E2E server did not become healthy"
             exit 1
           fi
 
       - name: Stage 8 - Frontend install + single Playwright smoke (chromium)
-        if: success() && env.RUN_REGRESSION == 'true'
+        id: chromium
+        if: ${{ !cancelled() && steps.readiness.outcome == 'success' }}
         working-directory: ./client
         timeout-minutes: 10
         env:
@@ -344,9 +372,23 @@ jobs:
           TEST_DB_MODE: ${{ env.TEST_DB_MODE }}
           TEST_MONGODB_URI: ${{ env.TEST_MONGODB_URI }}
         run: |
+          set -eo pipefail
           npm ci --no-audit
           npx playwright install chromium --with-deps
-          npx playwright test -c e2e/playwright.config.js specs/landing-page.e2e.spec.js --project=chromium --reporter=line
+          npx playwright test -c e2e/playwright.config.js specs/landing-page.e2e.spec.js --project=chromium --reporter=list 2>&1 | tee /tmp/ql_diag_chromium.log
+
+      - name: Stage 9 - All engines including accessibility
+        if: ${{ !cancelled() && steps.chromium.outcome == 'success' }}
+        working-directory: ./client
+        run: |
+          set -eo pipefail
+          npx playwright install firefox webkit --with-deps
+          npm run test:e2e -- --list | tee /tmp/ql_diag_inventory.log
+          PLAYWRIGHT_JSON_OUTPUT_FILE=/tmp/ql-playwright.json npm run test:e2e -- --reporter=list,json 2>&1 | tee /tmp/ql_diag_browsers.log
+
+      - name: Publish regression counts and failures
+        if: always()
+        run: node server/scripts/ci-db-results.cjs
 
       - name: Print diagnostic logs
         if: always()
@@ -362,6 +404,7 @@ jobs:
           name: ci-diagnostics-evidence
           path: |
             /tmp/ql_diag_*.log
+            /tmp/ql_diag_*.json
             /tmp/ql_e2e_server.log
             /tmp/ql_health.json
             /tmp/ql_mongo.log
@@ -373,7 +416,6 @@ jobs:
       - name: Cleanup
         if: always()
         run: |
-          if [ -f /tmp/ql_e2e_server.pid ]; then kill "$(cat /tmp/ql_e2e_server.pid)" 2>/dev/null || true; fi
           docker logs mongo-test > /tmp/ql_mongo.log 2>&1 || true
           docker logs mongo-standalone > /tmp/ql_mongo_standalone.log 2>&1 || true
           tail -n 50 /tmp/ql_mongo.log || true

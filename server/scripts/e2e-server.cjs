@@ -206,15 +206,7 @@ async function seed(dbUri) {
   await upsertUser({ name: 'Customer Eight', email: 'customer8@queueless.com', role: ROLES.CUSTOMER, organizationId: null });
   await upsertUser({ name: 'Customer Nine', email: 'customer9@queueless.com', role: ROLES.CUSTOMER, organizationId: null });
 
-  console.log('[E2E] Seeded accounts:');
-  console.log('  super:      root@queueless.com         / Password123!');
-  console.log('  owner:      owner@acme.test            / Password123!');
-  console.log('  mgr-wide:   manager.wide@acme.test     / Password123!');
-  console.log('  mgr-north:  manager.north@acme.test    / Password123!');
-  console.log('  branch-mgr: branch.manager@acme.test   / Password123!');
-  console.log('  staff-acme: staff@acme.test            / Password123!');
-  console.log('  staff-legacy: staff@queueless.com      / Password123!');
-  console.log('  customer:    customer@queueless.com    / Password123!');
+  console.log('[E2E] Isolated fixtures seeded');
 }
 
 async function main() {

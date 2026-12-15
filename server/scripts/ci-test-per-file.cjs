@@ -46,7 +46,7 @@ for (const file of files) {
   results.push(row);
   console.log(`=== END ${name} status=${status} durationMs=${durationMs} exit=${r.status} signal=${r.signal || ''} ===`);
   if (summaryPath) {
-    try { fs.writeFileSync(summaryPath, JSON.stringify({ partial: true, results }, null, 2)); } catch {}
+    fs.writeFileSync(summaryPath, JSON.stringify({ partial: true, results }, null, 2));
   }
   if (status !== 'PASS') {
     const out = sanitize((r.stdout || '') + '\n' + (r.stderr || ''));
@@ -68,6 +68,6 @@ for (const r of results) {
   console.log(`${r.status}\t${r.durationMs}ms\t${r.file}${r.signal ? `\tsignal=${r.signal}` : ''}`);
 }
 if (summaryPath) {
-  try { fs.writeFileSync(summaryPath, JSON.stringify(summary, null, 2)); } catch {}
+  fs.writeFileSync(summaryPath, JSON.stringify(summary, null, 2));
 }
-if (summary.fail > 0 || summary.timeout > 0) process.exit(1);
+if (summary.fail > 0 || summary.timeout > 0) process.exitCode = 1;
