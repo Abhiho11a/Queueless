@@ -4,7 +4,7 @@
 
 - Diagnostic workspace: `C:\Users\abhis\.codex\worktrees\ql-lifecycle\QueueLess`
 - Branch: `ci/diagnostics`
-- Current committed HEAD before pending remediation: `015a89d` (checkpoint-only commit after the tested source commit)
+- Source remediation commit: `58e99a3db7391e721c55cd275237cff05802f499` (local commit; CI not yet triggered)
 - Latest completed run: [49457122056](https://github.com/Abhiho11a/Queueless/actions/runs/49457122056)
 - Commit tested by that run: `06ba0296adc3831d36f5039125426f07f82ed1af`
 - Workflow conclusion: failed.
@@ -37,7 +37,7 @@
 
 | Failure | Evidence and classification | Remediation status |
 |---|---|---|
-| Six counter independence tests fail in a shared `before` hook: handler creation returns 500 at `hierarchy.service.js:215`, inside a transaction. The standalone server supports CRUD but rejects the transaction/retryable-write operation. | Mongoose 9 / standalone transaction fallback compatibility. Same root cause as organization deletion. | Fallback matcher and focused unit test are uncommitted; verify against the exact CI error fields. |
+| Six counter independence tests fail in a shared `before` hook: handler creation returns 500 at `hierarchy.service.js:215`, inside a transaction. The standalone server supports CRUD but rejects the transaction/retryable-write operation. | Mongoose 9 / standalone transaction fallback compatibility. Same root cause as organization deletion. | Fallback matcher and focused unit test are committed locally; verify against the exact CI error fields. |
 | Organization deletion in `mediumSecurityBatchBCDE.test.js` returns 500 at `platform.service.js:591` during the same unsupported standalone transaction operation. | Mongoose 9 / standalone transaction fallback compatibility. | Covered by the shared fallback change; database-backed test pending. |
 | Concurrent queue completion returned 409 in this run while the then-current test expected 400; the request race can also return 400 when it observes the already-completed ticket. Exactly one completion should succeed and increment served count. | Timing-dependent valid rejection paths; retain the exactly-once invariant. | Test now permits either 400 or 409 while requiring one 200 and one served increment; pending CI verification. |
 | `directCounterModel.test.js` and `reconcileAppointments.test.js` no longer fail. The explicit-URI migration guard passes. | Previously corrected fixture/CLI issues. | Confirmed passing in run `49457122056`; do not redo absent a related source change. |
@@ -51,16 +51,16 @@
 - Appointment tests used identical names/dates across three browser projects against a shared E2E database. Repeated records caused strict locator failures. Local edits give each project unique booking dates/names and scope actions to the matching card; unverified.
 - Queue-join failures in Firefox/WebKit showed an active token owned by another seeded customer. All nine customer fixtures shared `+15550000`; the queue correctly treats matching phone numbers as the same active-token identity, so cleanup as the current customer could not cancel the other customer's ticket. The E2E seed now assigns unique phone numbers.
 - `functional.e2e.spec.js` selected the first join link on the service list. The artifact showed it navigated to a dynamically created service with no counters instead of `General Service`. The helper now scopes the join link to the General Service card.
-- A Firefox dynamic-import page error referencing `SidebarNavGroup.jsx` also remains unclassified. Reassess both cases from the next run rather than speculating or weakening assertions.
+- A Firefox dynamic-import page error referencing `SidebarNavGroup.jsx` remains unclassified. Reassess it from the next run rather than speculating or weakening assertions.
 
 ## Source state and changes
 
-Committed and pushed:
+Previously pushed:
 
 - `06ba0296adc3831d36f5039125426f07f82ed1af`: disables retryable writes for the standalone test URI, makes migration require an explicit DB URI, and initially updates the queue concurrency expectation.
 - `015a89d`: checkpoint-only update after that run.
 
-Uncommitted remediation in the diagnostic worktree:
+Committed locally in `58e99a3db7391e721c55cd275237cff05802f499` and awaiting push:
 
 - `server/src/utils/transaction.js` and `server/tests/transaction.test.js`: recognize the observed standalone retryable-writes failure as an unsupported-transaction signature; add fallback/session-cleanup coverage.
 - `server/tests/queueIntegrity.test.js`: allow either valid 400/409 losing-race response while preserving exactly-once assertions.
@@ -75,7 +75,6 @@ No Counter Connect workspace or feature branch has been modified. Do not merge, 
 
 ## Verification since latest source edits
 
-- Transaction unit tests: 3 passed, 0 failed.
 - Focused transaction unit tests: 5 passed, 0 failed, 0 skipped; these cover the fallback matcher, session cleanup, and non-transactional retry path.
 - `node --check` passed for all nine changed JavaScript files after the E2E seed/selector corrections.
 - `npm run test:e2e -- --list`: 93 tests in 7 files; Playwright configuration and test collection succeeded without starting the database.
@@ -96,10 +95,9 @@ No Counter Connect workspace or feature branch has been modified. Do not merge, 
 
 ## Exact next actions
 
-1. In this workspace, run `git status --short`, inspect `git diff`, `git diff --check`, `node --check` for changed JS files, and rerun `node --test tests/transaction.test.js`.
-2. Review and commit only the listed scoped remediation and this checkpoint update to `ci/diagnostics`; exclude evidence files, secrets, and unrelated changes.
-3. Push the focused commit and inspect the resulting workflow once. Confirm standalone transaction fallback behavior, E2E replica-set selection, backend counts, and per-browser/accessibility results.
-4. If targeted failures remain, use their exact CI evidence for focused fixes and rerun related cases before another full matrix. Do not claim completion until every mandatory gate passes on one final reviewed commit.
+1. Push `58e99a3db7391e721c55cd275237cff05802f499` to `origin/ci/diagnostics`; do not launch a duplicate workflow.
+2. Inspect the resulting run once. Confirm standalone transaction fallback behavior, E2E replica-set selection, backend counts, and per-browser/accessibility results.
+3. If targeted failures remain, use their exact CI evidence for focused fixes and rerun related cases before another full matrix. Do not claim completion until every mandatory gate passes on one final reviewed commit.
 
 Local state commands:
 
