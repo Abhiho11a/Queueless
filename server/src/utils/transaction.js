@@ -4,18 +4,29 @@ const STANDALONE_TRANSACTION_MESSAGE =
   /Transaction numbers are only allowed on a replica set member or mongos/i;
 const STANDALONE_RETRYABLE_WRITES_MESSAGE =
   /This MongoDB deployment does not support retryable writes/i;
+// Standalone MongoDB rejects transactional writes with either an
+// IllegalOperation (code 20) or NotPrimaryNoSecondaryOk (code 12). Match both,
+// plus any error whose message references transactions/retryable writes.
+const STANDALONE_ERROR_CODES = new Set([20, 12]);
+const STANDALONE_ERROR_CODE_NAMES = new Set([
+  'IllegalOperation',
+  'NotPrimaryNoSecondaryOk',
+]);
+const TRANSACTION_RELATED_MESSAGE = /transaction|retryable write/i;
 const TRANSACTION_TIMEOUT_MS = 30000;
 
 function isUnsupportedTransactionError(error) {
   for (let candidate = error; candidate; candidate = candidate.cause) {
-    if (
-      candidate.code === 20 &&
-      candidate.codeName === 'IllegalOperation' &&
-      (
-        STANDALONE_TRANSACTION_MESSAGE.test(String(candidate.message || '')) ||
-        STANDALONE_RETRYABLE_WRITES_MESSAGE.test(String(candidate.message || ''))
-      )
-    ) {
+    const code = Number(candidate.code);
+    const codeName = String(candidate.codeName || '');
+    const message = String(candidate.message || '');
+    const codeMatches = STANDALONE_ERROR_CODES.has(code);
+    const codeNameMatches = STANDALONE_ERROR_CODE_NAMES.has(codeName);
+    const messageMatches =
+      STANDALONE_TRANSACTION_MESSAGE.test(message) ||
+      STANDALONE_RETRYABLE_WRITES_MESSAGE.test(message) ||
+      TRANSACTION_RELATED_MESSAGE.test(message);
+    if ((codeMatches || codeNameMatches) && messageMatches) {
       return true;
     }
   }
