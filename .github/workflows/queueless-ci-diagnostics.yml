@@ -17,6 +17,7 @@ on:
       - 'server/src/models/BranchAssignment.js'
       - 'server/src/models/OrganizationMembership.js'
       - 'server/src/utils/transaction.js'
+      - 'client/e2e/fixtures.js'
 
 env:
   RUN_REGRESSION: 'true'
