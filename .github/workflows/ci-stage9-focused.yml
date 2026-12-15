@@ -1,0 +1,148 @@
+name: Focused Stage 9 browser regression
+on:
+  push:
+    branches: [ci/diagnostics]
+    paths: ['.github/workflows/ci-stage9-focused.yml']
+permissions:
+  contents: read
+env:
+  RUN_REGRESSION: 'true'
+  NODE_VERSION: '22.x'
+  NODE_ENV: test
+  JWT_SECRET: 'ci_test_jwt_secret_queueless_not_for_production_do_not_use_in_production'
+  MEMBERSHIP_AUTH_MODE: ENFORCED
+  # Use test defaults. Production subprocesses must never inherit a forced preview flag.
+  TEST_DB_MODE: uri
+  # Replica-set endpoint (transactions / RS-required tests)
+  TEST_MONGODB_URI: mongodb://127.0.0.1:27017/queueless_diag?replicaSet=rs0
+  TEST_MONGODB_REPLSET_URI: mongodb://127.0.0.1:27017/queueless_diag?replicaSet=rs0
+  # Standalone endpoint (fallback/standalone-specific tests)
+  TEST_MONGODB_STANDALONE_URI: mongodb://127.0.0.1:27018/queueless_diag?retryWrites=false
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  diagnostics:
+    name: Stage 9 focused (${{ matrix.engine }})
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: |
+            client/package-lock.json
+            server/package-lock.json
+
+      - name: Install server dependencies
+        working-directory: ./server
+        run: npm ci --no-audit
+
+      - name: Stage 1 - Start MongoDB replica set
+        run: |
+          set -euo pipefail
+          docker run -d --name mongo-test -p 127.0.0.1:27017:27017 mongo:7 --replSet rs0 --bind_ip_all
+          for i in $(seq 1 30); do
+            if docker exec mongo-test mongosh --quiet --eval "db.runCommand({ping:1}).ok" 2>/dev/null | grep -q 1; then
+              echo "MongoDB is up"; break
+            fi
+            echo "Waiting for MongoDB... ($i)"; sleep 2
+          done
+          docker exec mongo-test mongosh --quiet --eval "try{rs.status().ok}catch(e){rs.initiate({_id:'rs0',members:[{_id:0,host:'127.0.0.1:27017'}]})}"
+          READY=0
+          for i in $(seq 1 30); do
+            STATE=$(docker exec mongo-test mongosh --quiet --eval "try{rs.status().myState}catch(e){0}" 2>/dev/null || echo 0)
+            if [ "$STATE" = "1" ]; then echo "Replica set primary ready"; READY=1; break; fi
+            echo "Waiting for replica set primary... ($i) state=$STATE"; sleep 2
+          done
+          if [ "$READY" != "1" ]; then echo "Replica set not primary"; docker logs mongo-test | tail -n 200; exit 1; fi
+          docker ps --filter name=mongo-test --format 'id={{.ID}} status={{.Status}} ports={{.Ports}}'
+
+      - name: Stage 1b - Start standalone MongoDB (for fallback/standalone tests)
+        run: |
+          set -euo pipefail
+          docker run -d --name mongo-standalone -p 127.0.0.1:27018:27017 mongo:7 --bind_ip_all
+          for i in $(seq 1 30); do
+            if docker exec mongo-standalone mongosh --quiet --eval "db.runCommand({ping:1}).ok" 2>/dev/null | grep -q 1; then
+              echo "Standalone MongoDB is up"; break
+            fi
+            echo "Waiting for standalone MongoDB... ($i)"; sleep 2
+          done
+          docker exec mongo-standalone mongosh --quiet --eval "const h=db.hello(); if(h.setName) { throw new Error('expected standalone, got replset '+h.setName); } print('STANDALONE_OK');"
+
+      - name: Stage 2 - Replica set diagnostics
+        run: |
+          set -euo pipefail
+          docker exec mongo-test mongosh --quiet --eval "print('MONGO_VERSION=' + db.version())"
+          docker exec mongo-test mongosh --quiet --eval "printjson(db.hello())"
+          docker exec mongo-test mongosh --quiet --eval "printjson(rs.status().members.map(m => ({name:m.name,stateStr:m.stateStr,health:m.health})))"
+          docker exec mongo-test mongosh --quiet --eval "printjson(rs.conf().members)"
+
+      - name: Stage 3 - Mongoose/Node versions
+        working-directory: ./server
+        run: |
+          node -v
+          npm -v
+          node -e "console.log('mongoose=' + require('mongoose').version)"
+          node -e "console.log('mongodb-driver=' + (require('mongoose').mongo?.version || 'unknown'))"
+
+      - name: Stage 4 - isolated lifecycle probes
+        working-directory: ./server
+        timeout-minutes: 3
+        env:
+          TEST_DB_MODE: ${{ env.TEST_DB_MODE }}
+          TEST_MONGODB_URI: ${{ env.TEST_MONGODB_REPLSET_URI }}
+          TEST_MONGODB_REPLSET_URI: ${{ env.TEST_MONGODB_REPLSET_URI }}
+          TEST_MONGODB_STANDALONE_URI: ${{ env.TEST_MONGODB_STANDALONE_URI }}
+        run: |
+          set +e
+          set -o pipefail
+          QL_TRACE=1 node scripts/ci-db-matrix.cjs 2>&1 | tee /tmp/ql_diag_stage4.log
+          statuses=("${PIPESTATUS[@]}")
+          node_status="${statuses[0]}"
+          tee_status="${statuses[1]}"
+          echo "::notice::matrix node=$node_status tee=$tee_status"
+          echo "NODE_EXIT_CODE=${node_status}"
+          echo "TEE_EXIT_CODE=${tee_status}"
+          if [ "$tee_status" -ne 0 ]; then exit "$tee_status"; fi
+          if [ "$node_status" -ne 0 ]; then exit "$node_status"; fi
+          exit 0
+
+      - name: Install client and selected engine
+        working-directory: client
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          npm ci --no-audit
+          npx playwright install --with-deps "$ENGINE"
+      - name: Verify affected browser files in a fresh stack
+        working-directory: client
+        env:
+          ENGINE: ${{ matrix.engine }}
+          INVITATION_PREVIEW_ENABLED: 'false'
+        run: |
+          set -o pipefail
+          PLAYWRIGHT_JSON_OUTPUT_FILE=/tmp/ql-playwright.json npx playwright test -c e2e/playwright.config.js --project="$ENGINE" accessibility.e2e.spec.js appointment-management.e2e.spec.js customer-realtime.e2e.spec.js functional.e2e.spec.js operations.e2e.spec.js queueless.e2e.spec.js --reporter=list,json 2>&1 | tee /tmp/ql_diag_browsers.log
+      - name: Publish browser totals
+        if: always()
+        run: node server/scripts/ci-db-results.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage9-focused-${{ matrix.engine }}
+          path: |
+            /tmp/ql_diag_browsers.log
+            /tmp/ql-playwright.json
+            client/test-results/**
+          retention-days: 7

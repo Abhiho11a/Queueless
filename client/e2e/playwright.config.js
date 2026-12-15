@@ -11,7 +11,7 @@ import { defineConfig } from '@playwright/test';
  *      NODE_ENV=test, test JWT secret, ENFORCED membership auth) on :5055.
  *   2. Frontend           — Vite dev (`npm run dev -- --host 127.0.0.1
  *      --port 5174 --strictPort`) on :5174, proxying `/api` to the backend;
- *      Socket.IO connects directly to the isolated backend.
+ *      Socket.IO also uses the same-origin Vite proxy.
  *
  * No production URL/credentials are referenced. `reuseExistingServer: false`
  * guarantees a fresh isolated stack for every run and that Playwright tears
@@ -86,7 +86,7 @@ export default defineConfig({
         // only reach the isolated backend (never a deployed environment).
         VITE_API_URL: BACKEND_URL,
         VITE_API_PROXY_TARGET: BACKEND_URL,
-        VITE_SOCKET_URL: BACKEND_URL,
+        VITE_SOCKET_URL: BASE_URL,
       },
     },
   ],

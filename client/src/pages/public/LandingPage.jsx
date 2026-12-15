@@ -415,7 +415,7 @@ export default function LandingPage() {
             <div>
               <p className="text-sm font-bold text-indigo-300 tracking-wide uppercase">Live queue experience</p>
               <h2 className="mt-3 text-3xl sm:text-4xl font-black tracking-tight">Always know what's happening.</h2>
-              <p className="mt-4 text-slate-600 text-lg leading-relaxed">Queue information updates as staff calls, serves, skips, or completes tokens ? so customers and teams see the same truth.</p>
+              <p className="mt-4 text-slate-200 text-lg leading-relaxed">Queue information updates as staff calls, serves, skips, or completes tokens ? so customers and teams see the same truth.</p>
               <div className="mt-8 space-y-4">
                 {[
                   { icon: Radio, text: 'Live position, token status, and queue movement.' },
@@ -426,7 +426,7 @@ export default function LandingPage() {
                     <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/10 flex items-center justify-center text-indigo-300 shrink-0">
                       <b.icon className="w-5 h-5" />
                     </div>
-                    <p className="text-sm text-slate-600 pt-2">{b.text}</p>
+                    <p className="text-sm text-slate-200 pt-2">{b.text}</p>
                   </div>
                 ))}
               </div>

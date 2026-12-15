@@ -41,6 +41,7 @@ concurrency:
 jobs:
   diagnostics:
     name: Staged Diagnostics
+    if: ${{ !contains(github.event.head_commit.message, '[stage9-focus]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

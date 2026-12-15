@@ -66,7 +66,7 @@ test('Customer books, views and cancels an eligible appointment', async ({ page 
   const appointmentDate = getUtcDate(projectOffset);
   await bookFromForm(page, { name: `Customer Seven ${testInfo.project.name}`, date: appointmentDate });
 
-  const appointmentCard = page.getByText(appointmentDate, { exact: true }).locator('xpath=../../..');
+  const appointmentCard = page.getByRole('article').filter({ has: page.getByText(appointmentDate, { exact: true }) });
   await expect(appointmentCard.getByText('BOOKED', { exact: true })).toBeVisible();
   page.once('dialog', (dialog) => dialog.accept());
   await appointmentCard.getByTitle('Cancel Reservation').click();
@@ -111,7 +111,8 @@ test('Staff confirms and checks in a customer appointment through the existing q
     await expect(page.getByText('Service Complete', { exact: true })).toBeVisible({ timeout: 20_000 });
 
     await page.goto(`${APP}/my-appointments`);
-    await expect(page.getByText('COMPLETED', { exact: true })).toBeVisible();
+    const completedCard = page.getByRole('article').filter({ has: page.getByText(getUtcDate(), { exact: true }) });
+    await expect(completedCard.getByText('COMPLETED', { exact: true })).toBeVisible();
   } finally {
     await Promise.all([page.close(), staffContext.close()]);
   }

@@ -292,7 +292,7 @@ export default function CustomerAppointmentsPage() {
                   : 'bg-danger/10 text-danger border-danger/30';
 
             return (
-              <div
+              <article
                 key={appt._id}
                 className="bg-bg-card/60 hover:bg-bg-card border border-border-default hover:border-border-default rounded-3xl p-6 backdrop-blur flex flex-col justify-between transition-all duration-200 hover:shadow-md hover:shadow-bg-primary/30"
               >
@@ -418,7 +418,7 @@ export default function CustomerAppointmentsPage() {
                     </div>
                   )}
                 </div>
-              </div>
+              </article>
             );
           })}
         </div>
