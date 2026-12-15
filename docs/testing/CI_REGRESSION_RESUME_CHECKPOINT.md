@@ -4,11 +4,12 @@
 
 - Workspace: `C:\Users\abhis\.codex\worktrees\ql-lifecycle\QueueLess`
 - Branch: `ci/diagnostics`
-- Current HEAD: `fa8493fa933e4dbaeeeadb0625337736b398355e`
+- Current HEAD: `06ba0296adc3831d36f5039125426f07f82ed1af`
 - Run inspected: [49450203401](https://github.com/Abhiho11a/Queueless/actions/runs/49450203401)
 - Tested commit: `04f7443e615c94aeed632582098c11d0934bbc72`
 - Workflow result: failed; job `152221481428`
 - Artifact: `ci-diagnostics-evidence` (downloaded locally; see evidence path below)
+- Remediation run: [49457122056](https://github.com/Abhiho11a/Queueless/actions/runs/49457122056), in progress for commit `06ba0296adc3831d36f5039125426f07f82ed1af`.
 
 ## Planning-policy record
 
@@ -57,7 +58,7 @@
 
 ## Current source state
 
-- Current base HEAD is `fa8493fa933e4dbaeeeadb0625337736b398355e`; targeted remediation is staged and reviewed, not yet committed.
+- Base HEAD was `fa8493fa933e4dbaeeeadb0625337736b398355e`; targeted remediation is committed as `06ba0296adc3831d36f5039125426f07f82ed1af` and pushed to `origin/ci/diagnostics`.
 - `.github/workflows/queueless-ci-diagnostics.yml`: standalone test URI now disables retryable writes.
 - `server/scripts/migrateMemberships.js`: migration refuses to use the implicit localhost fallback when both `--db` and explicit `MONGODB_URI` are absent; CLI usage documents the explicit URI requirement.
 - `server/tests/queueIntegrity.test.js`: the expected second completion response now follows the current invalid-transition contract (400), while retaining the exactly-once served counter assertion.
@@ -69,6 +70,7 @@
 - `git diff --check` passed.
 - `node --check server\scripts\migrateMemberships.js` passed.
 - Database-backed queue and standalone retry-write cases have not yet been rerun; local Windows MongoMemoryServer startup is a known `spawn UNKNOWN` blocker. Use Linux CI.
+- In run `49457122056`, setup, replica/standalone startup, lifecycle probes, DB-helper regression, transaction checks, backend smoke, password hashing, analytics/QR, hierarchy/membership, and invitation stages passed. Backend batch 1 failed, batch 2 passed, and batch 3 is in progress; failed-job logs are not available from the GitHub log endpoint until the overall job completes. Later stages remain pending.
 
 ## Evidence
 
@@ -81,15 +83,13 @@
 
 ## Next actions
 
-1. Commit and push the reviewed changes to `ci/diagnostics`; the workflow triggers on changes to its own configuration file.
-2. Read the new workflow run and logs; verify standalone counter creation/deletion, migration URI refusal, and queue concurrency in Linux CI.
-3. If targeted backend cases pass, evaluate the full backend and browser results from that same run, then remediate remaining failures before another full matrix.
-4. Reevaluate browser failures after the standalone URI correction and the already-applied `fa8493f` fixture fixes.
+1. Read run `49457122056` and its jobs/logs; verify standalone counter creation/deletion, migration URI refusal, and queue concurrency in Linux CI.
+2. If targeted backend cases pass, evaluate full backend and browser results from that same run, then remediate any remaining failures before another full matrix.
+3. Reevaluate browser failures after the standalone URI correction and the already-applied `fa8493f` fixture fixes.
 
-Exact initial local commands:
+Exact local state check:
 
 ```powershell
-git -C 'C:\Users\abhis\.codex\worktrees\ql-lifecycle\QueueLess' diff --cached --check
-git -C 'C:\Users\abhis\.codex\worktrees\ql-lifecycle\QueueLess' commit -m "fix: resolve CI standalone and migration regressions"
-git -C 'C:\Users\abhis\.codex\worktrees\ql-lifecycle\QueueLess' push origin ci/diagnostics
+git -C 'C:\Users\abhis\.codex\worktrees\ql-lifecycle\QueueLess' status --short
+git -C 'C:\Users\abhis\.codex\worktrees\ql-lifecycle\QueueLess' rev-parse HEAD
 ```
