@@ -1,5 +1,15 @@
 import { test as base, expect } from '@playwright/test';
 
+// Keep explicit cancellations in evidence, including a polling POST interrupted
+// by navigation. Transport errors and HTTP failures still fail the fixture.
+export function isCancelledRequest(request) {
+  const errorText = request.failure()?.errorText;
+  if (!['net::ERR_ABORTED', 'NS_BINDING_ABORTED', 'Load request cancelled'].includes(errorText)) return false;
+  const url = new URL(request.url());
+  const polling = url.pathname.endsWith('/socket.io/') && url.searchParams.get('transport') === 'polling';
+  return request.method() === 'GET' || polling;
+}
+
 export const test = base.extend({
   page: async ({ page }, run, testInfo) => {
     const diagnostics = {
@@ -33,23 +43,7 @@ export const test = base.extend({
     page.on('requestfailed', (request) => {
       const errorText = request.failure()?.errorText;
       const requestError = `${request.method()} ${request.url()}: ${errorText || 'unknown failure'}`;
-      const requestUrl = new URL(request.url());
-      const isSocketIoPolling = requestUrl.pathname.endsWith('/socket.io/') &&
-        requestUrl.searchParams.get('transport') === 'polling';
-      const isSocketIo = requestUrl.pathname.endsWith('/socket.io/');
-      // Browser cancellation errors: treat as aborted (expected), not failed.
-      // Covers Chrome (net::ERR_ABORTED), Firefox (NS_BINDING_ABORTED),
-      // WebKit (Load request cancelled), and related cancellation signals.
-      const isCancellationError = (
-        errorText === 'net::ERR_ABORTED' ||
-        errorText === 'NS_BINDING_ABORTED' ||
-        errorText === 'Load request cancelled' ||
-        (errorText && /abort/i.test(errorText)) ||
-        (errorText && /cancel/i.test(errorText)) ||
-        (errorText && /bind/i.test(errorText)) ||
-        (errorText && /closed/i.test(errorText))
-      );
-      if (isCancellationError && (request.method() === 'GET' || isSocketIoPolling)) {
+      if (isCancelledRequest(request)) {
         diagnostics.abortedRequests.push(requestError);
       } else {
         diagnostics.failedRequests.push(requestError);

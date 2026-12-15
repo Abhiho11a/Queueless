@@ -1,4 +1,4 @@
-import { test, expect } from '../fixtures.js';
+import { test, expect, isCancelledRequest } from '../fixtures.js';
 
 const PASSWORD = 'Password123!';
 const APP = process.env.E2E_BASE_URL || 'http://127.0.0.1:5174';
@@ -141,7 +141,7 @@ function monitorAuxiliaryPage(page) {
   page.on('pageerror', (error) => diagnostics.pageErrors.push(error.message));
   page.on('requestfailed', (request) => {
     const failure = request.failure()?.errorText || 'unknown failure';
-    if (failure !== 'net::ERR_ABORTED') {
+    if (!isCancelledRequest(request)) {
       diagnostics.failedRequests.push(`${request.method()} ${request.url()}: ${failure}`);
     }
   });

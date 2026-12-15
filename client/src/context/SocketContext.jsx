@@ -21,7 +21,7 @@ export const SocketProvider = ({ children }) => {
     const socketUrl = SOCKET_URL || window.location.origin;
 
     const socketInstance = io(socketUrl, {
-      autoConnect: true,
+      autoConnect: false,
       reconnection: true,
       reconnectionAttempts: 15,
       reconnectionDelay: 1000,
@@ -77,6 +77,12 @@ export const SocketProvider = ({ children }) => {
     });
 
     setSocket(socketInstance);
+
+    // React can clean up and replay the effect before the microtask queue runs.
+    // Only the instance that survived setup should open a transport.
+    queueMicrotask(() => {
+      if (socketRef.current === socketInstance) socketInstance.connect();
+    });
 
     return () => {
       console.log('[Socket] Provider unmounting, disconnecting socket...');
