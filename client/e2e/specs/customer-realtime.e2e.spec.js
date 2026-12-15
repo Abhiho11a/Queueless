@@ -1,4 +1,4 @@
-import { test, expect, isCancelledRequest } from '../fixtures.js';
+import { test, expect, isCancelledRequest, observeDocumentTeardown } from '../fixtures.js';
 
 const PASSWORD = 'Password123!';
 const APP = process.env.E2E_BASE_URL || 'http://127.0.0.1:5174';
@@ -114,6 +114,7 @@ function observeSocketEvents(page, { capturePolling = false } = {}) {
 }
 
 function monitorAuxiliaryPage(page) {
+  const isDocumentTeardown = observeDocumentTeardown(page);
   const diagnostics = {
     consoleErrors: [],
     pageErrors: [],
@@ -154,6 +155,13 @@ function monitorAuxiliaryPage(page) {
 
   return {
     diagnostics,
+    unexpected() {
+      return {
+        ...diagnostics,
+        consoleErrors: diagnostics.consoleErrors.filter(message => !isDocumentTeardown(message)),
+        pageErrors: diagnostics.pageErrors.filter(message => !isDocumentTeardown(message)),
+      };
+    },
     expectResponse(method, path, status) {
       expectedResponses.add(`${method} ${path} ${status}`);
     },
@@ -313,7 +321,7 @@ test('Customer receives live queue events from staff and private ticket rooms re
         && String(event.data?.entry?._id) === entryId
       ))
     ).toEqual([]);
-    expect(auxiliaryDiagnostics).toEqual([
+    expect([unauthorizedMonitor.unexpected(), staffMonitor.unexpected()]).toEqual([
       { consoleErrors: [], pageErrors: [], failedRequests: [], failedResponses: [] },
       { consoleErrors: [], pageErrors: [], failedRequests: [], failedResponses: [] },
     ]);

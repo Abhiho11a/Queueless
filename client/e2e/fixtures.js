@@ -10,8 +10,47 @@ export function isCancelledRequest(request) {
   return request.method() === 'GET' || polling;
 }
 
+// Track ownership of requests by the main-frame document that started them.
+// A failure can be classified as navigation teardown only with matching
+// transport evidence from an older document.
+export function observeDocumentTeardown(page) {
+  let document = 0;
+  const requestDocuments = new WeakMap();
+  const retiredRequests = new Set();
+  const retiredSockets = new Set();
+
+  page.on('request', (request) => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) document += 1;
+    requestDocuments.set(request, document);
+  });
+  page.on('requestfailed', (request) => {
+    if (requestDocuments.has(request) && requestDocuments.get(request) < document && isCancelledRequest(request)) {
+      retiredRequests.add(request.url());
+    }
+  });
+  page.on('websocket', (socket) => {
+    const owner = document;
+    let exchangedFrames = false;
+    socket.on('framesent', () => { exchangedFrames = true; });
+    socket.on('framereceived', () => { exchangedFrames = true; });
+    socket.on('close', () => {
+      if (owner < document && !exchangedFrames) retiredSockets.add(socket.url());
+    });
+  });
+
+  return (message) => {
+    const urls = message.match(/(?:https?|wss?):\/\/[^\s"'<>]+/g) || [];
+    if (message.includes('WebSocket is closed before the connection is established')) {
+      return urls.some(url => retiredSockets.has(url));
+    }
+    if (!/access control checks|dynamically imported module/i.test(message)) return false;
+    return urls.some(url => retiredRequests.has(url));
+  };
+}
+
 export const test = base.extend({
   page: async ({ page }, run, testInfo) => {
+    const isDocumentTeardown = observeDocumentTeardown(page);
     const diagnostics = {
       consoleErrors: [],
       pageErrors: [],
@@ -83,6 +122,8 @@ export const test = base.extend({
 
     const unexpectedDiagnostics = { ...diagnostics };
     delete unexpectedDiagnostics.abortedRequests;
+    unexpectedDiagnostics.consoleErrors = diagnostics.consoleErrors.filter(message => !isDocumentTeardown(message));
+    unexpectedDiagnostics.pageErrors = diagnostics.pageErrors.filter(message => !isDocumentTeardown(message));
     expect(unexpectedDiagnostics, `Browser diagnostics for "${testInfo.title}"`).toEqual({
       consoleErrors: [],
       pageErrors: [],

@@ -126,7 +126,7 @@ jobs:
         run: |
           npm ci --no-audit
           npx playwright install --with-deps "$ENGINE"
-      - name: Verify browser and socket lifecycle changes in a fresh stack
+      - name: Verify browser diagnostics with document teardown tracking
         working-directory: client
         env:
           ENGINE: ${{ matrix.engine }}
