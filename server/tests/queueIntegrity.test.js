@@ -216,8 +216,10 @@ test('BUG-11: concurrent transitions apply exactly once (counters do not double-
   assert.equal(started.status, 200, JSON.stringify(started.body));
 
   const [a, b] = await Promise.all([patchStatus(entryId, 'COMPLETED'), patchStatus(entryId, 'COMPLETED')]);
-  const statuses = [a.status, b.status].sort();
-  assert.deepEqual(statuses, [200, 400], JSON.stringify([a.body, b.body]));
+  const statuses = [a.status, b.status];
+  assert.equal(statuses.filter((status) => status === 200).length, 1, JSON.stringify([a.body, b.body]));
+  const rejectedStatus = statuses.find((status) => status !== 200);
+  assert.ok([400, 409].includes(rejectedStatus), JSON.stringify([a.body, b.body]));
 
   const queueDoc = await Queue.findOne({ serviceId: isoService._id, date: todayStr() });
   assert.equal(queueDoc.totalServedToday, 1);

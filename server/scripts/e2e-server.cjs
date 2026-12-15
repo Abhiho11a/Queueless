@@ -140,10 +140,10 @@ async function seed(dbUri) {
     });
   }
 
-  const upsertUser = async ({ name, email, role, organizationId, assignedBranchId }) => {
+  const upsertUser = async ({ name, email, role, organizationId, assignedBranchId, phone = '+15550000' }) => {
     let u = await User.findOne({ email });
     if (!u) {
-      u = await User.create({ name, email, password: PASSWORD, phone: '+15550000', role, organizationId, assignedBranchId: assignedBranchId || null, status: 'ACTIVE' });
+      u = await User.create({ name, email, password: PASSWORD, phone, role, organizationId, assignedBranchId: assignedBranchId || null, status: 'ACTIVE' });
     }
     return u;
   };
@@ -196,15 +196,15 @@ async function seed(dbUri) {
   // 7. Customers (legacy role) — can browse + track own tickets.
   // Several accounts so each browser journey uses its own identity (no cross-test
   // "already have an active ticket" collisions in the shared isolated DB).
-  await upsertUser({ name: 'Customer One', email: 'customer@queueless.com', role: ROLES.CUSTOMER, organizationId: null });
-  await upsertUser({ name: 'Customer Two', email: 'customer2@queueless.com', role: ROLES.CUSTOMER, organizationId: null });
-  await upsertUser({ name: 'Customer Three', email: 'customer3@queueless.com', role: ROLES.CUSTOMER, organizationId: null });
-  await upsertUser({ name: 'Customer Four', email: 'customer4@queueless.com', role: ROLES.CUSTOMER, organizationId: null });
-  await upsertUser({ name: 'Customer Five', email: 'customer5@queueless.com', role: ROLES.CUSTOMER, organizationId: null });
-  await upsertUser({ name: 'Customer Six', email: 'customer6@queueless.com', role: ROLES.CUSTOMER, organizationId: null });
-  await upsertUser({ name: 'Customer Seven', email: 'customer7@queueless.com', role: ROLES.CUSTOMER, organizationId: null });
-  await upsertUser({ name: 'Customer Eight', email: 'customer8@queueless.com', role: ROLES.CUSTOMER, organizationId: null });
-  await upsertUser({ name: 'Customer Nine', email: 'customer9@queueless.com', role: ROLES.CUSTOMER, organizationId: null });
+  await upsertUser({ name: 'Customer One', email: 'customer@queueless.com', role: ROLES.CUSTOMER, organizationId: null, phone: '+15550000001' });
+  await upsertUser({ name: 'Customer Two', email: 'customer2@queueless.com', role: ROLES.CUSTOMER, organizationId: null, phone: '+15550000002' });
+  await upsertUser({ name: 'Customer Three', email: 'customer3@queueless.com', role: ROLES.CUSTOMER, organizationId: null, phone: '+15550000003' });
+  await upsertUser({ name: 'Customer Four', email: 'customer4@queueless.com', role: ROLES.CUSTOMER, organizationId: null, phone: '+15550000004' });
+  await upsertUser({ name: 'Customer Five', email: 'customer5@queueless.com', role: ROLES.CUSTOMER, organizationId: null, phone: '+15550000005' });
+  await upsertUser({ name: 'Customer Six', email: 'customer6@queueless.com', role: ROLES.CUSTOMER, organizationId: null, phone: '+15550000006' });
+  await upsertUser({ name: 'Customer Seven', email: 'customer7@queueless.com', role: ROLES.CUSTOMER, organizationId: null, phone: '+15550000007' });
+  await upsertUser({ name: 'Customer Eight', email: 'customer8@queueless.com', role: ROLES.CUSTOMER, organizationId: null, phone: '+15550000008' });
+  await upsertUser({ name: 'Customer Nine', email: 'customer9@queueless.com', role: ROLES.CUSTOMER, organizationId: null, phone: '+15550000009' });
 
   console.log('[E2E] Isolated fixtures seeded');
 }

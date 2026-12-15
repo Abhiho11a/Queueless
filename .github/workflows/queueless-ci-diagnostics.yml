@@ -332,6 +332,7 @@ jobs:
           INVITATION_PREVIEW_ENABLED: 'false'
           TEST_DB_MODE: ${{ env.TEST_DB_MODE }}
           TEST_MONGODB_URI: ${{ env.TEST_MONGODB_URI }}
+          TEST_MONGODB_STANDALONE_URI: ''
         run: |
           set -euo pipefail
           node scripts/e2e-server.cjs > /tmp/ql_e2e_server.log 2>&1 & echo $! > /tmp/ql_e2e_server.pid
@@ -371,6 +372,7 @@ jobs:
           INVITATION_PREVIEW_ENABLED: 'false'
           TEST_DB_MODE: ${{ env.TEST_DB_MODE }}
           TEST_MONGODB_URI: ${{ env.TEST_MONGODB_URI }}
+          TEST_MONGODB_STANDALONE_URI: ''
         run: |
           set -eo pipefail
           npm ci --no-audit

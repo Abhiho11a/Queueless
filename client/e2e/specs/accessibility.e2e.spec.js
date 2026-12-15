@@ -18,7 +18,7 @@ test.describe('Accessibility (axe-core WCAG 2.2 AA)', () => {
     await page.goto('/');
 
     const results = await new AxeBuilder({ page })
-      .include('main')
+      .include('body')
       .withTags(['wcag2a', 'wcag2aa', 'section508'])
       .analyze();
 

@@ -33,12 +33,18 @@ export const test = base.extend({
     page.on('requestfailed', (request) => {
       const errorText = request.failure()?.errorText;
       const requestError = `${request.method()} ${request.url()}: ${errorText || 'unknown failure'}`;
-      // Keep browser cancellations in the attached diagnostics on all engines.
-      const cancelledRead = request.method() === 'GET' && (
+      const requestUrl = new URL(request.url());
+      const isSocketIoPolling = requestUrl.pathname.endsWith('/socket.io/') &&
+        requestUrl.searchParams.get('transport') === 'polling';
+      const knownBrowserCancellation = (
         (testInfo.project.name === 'firefox' && errorText === 'NS_BINDING_ABORTED') ||
         (testInfo.project.name === 'webkit' && errorText === 'Load request cancelled')
       );
-      if (errorText === 'net::ERR_ABORTED' || cancelledRead) {
+      const cancelledRead = request.method() === 'GET' && knownBrowserCancellation;
+      const cancelledSocketWrite = request.method() === 'POST' &&
+        isSocketIoPolling &&
+        knownBrowserCancellation;
+      if (errorText === 'net::ERR_ABORTED' || cancelledRead || cancelledSocketWrite) {
         diagnostics.abortedRequests.push(requestError);
       } else {
         diagnostics.failedRequests.push(requestError);

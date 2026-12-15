@@ -1,15 +1,15 @@
 # CI Regression Resume Checkpoint
 
-## Workspace and run
+## Workspace and latest run
 
-- Workspace: `C:\Users\abhis\.codex\worktrees\ql-lifecycle\QueueLess`
+- Diagnostic workspace: `C:\Users\abhis\.codex\worktrees\ql-lifecycle\QueueLess`
 - Branch: `ci/diagnostics`
-- Current HEAD: `06ba0296adc3831d36f5039125426f07f82ed1af`
-- Run inspected: [49450203401](https://github.com/Abhiho11a/Queueless/actions/runs/49450203401)
-- Tested commit: `04f7443e615c94aeed632582098c11d0934bbc72`
-- Workflow result: failed; job `152221481428`
-- Artifact: `ci-diagnostics-evidence` (downloaded locally; see evidence path below)
-- Remediation run: [49457122056](https://github.com/Abhiho11a/Queueless/actions/runs/49457122056), in progress for commit `06ba0296adc3831d36f5039125426f07f82ed1af`.
+- Current committed HEAD before pending remediation: `015a89d` (checkpoint-only commit after the tested source commit)
+- Latest completed run: [49457122056](https://github.com/Abhiho11a/Queueless/actions/runs/49457122056)
+- Commit tested by that run: `06ba0296adc3831d36f5039125426f07f82ed1af`
+- Workflow conclusion: failed.
+- Evidence downloaded to `%TEMP%\queueless-ci-evidence-49457122056-20261215-040520\extracted`.
+- The prior run `49450203401` tested `04f7443e615c94aeed632582098c11d0934bbc72`; its results are retained below as historical evidence only.
 
 ## Planning-policy record
 
@@ -23,71 +23,85 @@
 }
 ```
 
-## Recovered results
+## Completed run 49457122056
 
-- Full backend: 461 tests, 450 passed, 11 failed, 0 skipped/cancelled/todo; 193064.9 ms; process exit 1.
-- Per-file diagnostic batches: 44 files; 38 passed, 6 failed, 0 timed out.
-- Batch failures: `counterOrgIndependence.test.js`, `directCounterModel.test.js`, `mediumSecurityBatchBCDE.test.js`, `migration.test.js`, `queueIntegrity.test.js`, and `reconcileAppointments.test.js`.
-- Browser matrix: 93 tests; 38 passed, 55 failed, 0 skipped; 11 minutes. Chromium: 27/31 passed; Firefox: 6/31; WebKit: 5/31.
-- All 9 accessibility cases failed because the axe builder used `.tags()` instead of `.withTags()`. This was corrected in HEAD `fa8493f`, but has not yet been rerun.
-- E2E smoke on Chromium passed before the full matrix.
+- Full backend: 461 tests, 453 passed, 8 failed, 0 skipped, 0 cancelled, 0 TODO; 167805.9 ms; process exit code 1.
+- Per-file diagnostic batches: 44 files; 41 passed, 3 failed, 0 timed out.
+- Failed files: `counterOrgIndependence.test.js`, `mediumSecurityBatchBCDE.test.js`, and `queueIntegrity.test.js`.
+- Browser matrix: 93 tests, 52 passed, 41 failed, 0 skipped; approximately 9.3 minutes.
+- Chromium: 29/31 passed; Firefox: 14/31; WebKit: 9/31.
+- Accessibility: 6/9 passed; the remaining three were landing-page checks using a `main` selector that does not exist on that route.
+- Lifecycle, transaction startup, migration, fixture, E2E server startup/shutdown, and Chromium smoke stages passed. No final regression verdict is justified.
 
-## Backend failure matrix and classification
+## Deduplicated backend failure matrix
 
-| Failure | Evidence and likely category | Current status |
+| Failure | Evidence and classification | Remediation status |
 |---|---|---|
-| Six counter independence tests failed in `test.before`; expected counter creation 201, got 500. MongoDB explicitly rejected retryable writes on the standalone test endpoint; stack at `hierarchy.service.js:215`. | Test infrastructure / standalone URI configuration. | Confirmed root cause; not yet corrected. |
-| `directCounterModel.test.js`: call-next expected 200, got 403 because its staff membership fixture lacked the counter assignment. | Invalid authorization fixture. | Corrected in HEAD `fa8493f`; pending verification. |
-| `mediumSecurityBatchBCDE.test.js`: organization deletion expected 200, got 500; standalone MongoDB rejected retryable writes inside deletion. | Test infrastructure / standalone URI configuration. | Confirmed root cause; not yet corrected. |
-| `migration.test.js`: missing-URI test expected a nonzero exit, got 0. `environment.js` supplies a localhost default in test mode and the CLI consumes that fallback. | Genuine migration CLI safety defect. | Confirmed; require an explicitly configured URI. |
-| `queueIntegrity.test.js`: concurrent completion produced one success and one 400; test expected 200 and 409. Service intentionally returns 400 for an invalid transition from `COMPLETED` to `COMPLETED`; exactly one mutation succeeded. | Incorrect test expectation; preserve the existing HTTP contract and assert one mutation. | Confirmed; update the expectation and verify counter totals. |
-| `reconcileAppointments.test.js`: `uri is not defined` in the empty-database test; fixture has `testUri`. | Test fixture typo. | Corrected in HEAD `fa8493f`; pending verification. |
+| Six counter independence tests fail in a shared `before` hook: handler creation returns 500 at `hierarchy.service.js:215`, inside a transaction. The standalone server supports CRUD but rejects the transaction/retryable-write operation. | Mongoose 9 / standalone transaction fallback compatibility. Same root cause as organization deletion. | Fallback matcher and focused unit test are uncommitted; verify against the exact CI error fields. |
+| Organization deletion in `mediumSecurityBatchBCDE.test.js` returns 500 at `platform.service.js:591` during the same unsupported standalone transaction operation. | Mongoose 9 / standalone transaction fallback compatibility. | Covered by the shared fallback change; database-backed test pending. |
+| Concurrent queue completion returned 409 in this run while the then-current test expected 400; the request race can also return 400 when it observes the already-completed ticket. Exactly one completion should succeed and increment served count. | Timing-dependent valid rejection paths; retain the exactly-once invariant. | Test now permits either 400 or 409 while requiring one 200 and one served increment; pending CI verification. |
+| `directCounterModel.test.js` and `reconcileAppointments.test.js` no longer fail. The explicit-URI migration guard passes. | Previously corrected fixture/CLI issues. | Confirmed passing in run `49457122056`; do not redo absent a related source change. |
 
-## Browser failure matrix
+## Browser failure analysis
 
-- Accessibility: the three page checks failed on each of Chromium, Firefox, and WebKit due to the unsupported axe `.tags()` call. Corrected in HEAD `fa8493f`; pending verification.
-- Chromium: 4 failures total. The counter-creation E2E case received a generic 500; its server response was consistent with the standalone retryable-write error above.
-- Firefox: 25 failures; WebKit: 26 failures. Most were locator or browser-diagnostics failures during appointment, queue, auth, and workspace flows. The captured logs include browser-cancelled GETs and WebSocket startup/close diagnostics; latest fixture code in HEAD reclassifies known Firefox/WebKit cancelled GETs. Remaining cases must be reevaluated after fixing the standalone URI and running the focused cross-browser cases.
-- Do not infer the remaining browser failures are product defects until fresh runs distinguish application responses from cross-browser cancellation diagnostics.
+- The counter-creation E2E case received a 500 consistent with the unsupported transaction issue.
+- Playwright E2E can inherit `TEST_MONGODB_STANDALONE_URI` from the workflow. The test DB helper prioritizes that variable over `TEST_MONGODB_URI`, so E2E could use standalone despite its explicit replica-set URI. Current local edits clear the standalone variable for E2E; confirm selected topology in the next CI logs.
+- Three axe checks failed on the landing page because the route does not render `main`. The local accessibility test now scans `body`; this change is unverified.
+- Firefox and WebKit diagnostic failures included Socket.IO polling POSTs reported as `NS_BINDING_ABORTED` / `Load request cancelled`. The local fixture now treats only known browser cancellation errors on Socket.IO polling POSTs as aborted requests; unverified.
+- Appointment tests used identical names/dates across three browser projects against a shared E2E database. Repeated records caused strict locator failures. Local edits give each project unique booking dates/names and scope actions to the matching card; unverified.
+- Queue-join failures in Firefox/WebKit showed an active token owned by another seeded customer. All nine customer fixtures shared `+15550000`; the queue correctly treats matching phone numbers as the same active-token identity, so cleanup as the current customer could not cancel the other customer's ticket. The E2E seed now assigns unique phone numbers.
+- `functional.e2e.spec.js` selected the first join link on the service list. The artifact showed it navigated to a dynamically created service with no counters instead of `General Service`. The helper now scopes the join link to the General Service card.
+- A Firefox dynamic-import page error referencing `SidebarNavGroup.jsx` also remains unclassified. Reassess both cases from the next run rather than speculating or weakening assertions.
 
-## Work already reused
+## Source state and changes
 
-- Database client lifecycle cleanup and safe database naming: commits `be66b76` and `8663de8`; smoke correction was independently demonstrated in run `49449779629`.
-- The diagnostic run did not regress the lifecycle stages: Stage 4 probes, DB-helper regression, and standalone/replica transaction checks passed.
-- No Counter Connect worktree was modified.
+Committed and pushed:
 
-## Current source state
+- `06ba0296adc3831d36f5039125426f07f82ed1af`: disables retryable writes for the standalone test URI, makes migration require an explicit DB URI, and initially updates the queue concurrency expectation.
+- `015a89d`: checkpoint-only update after that run.
 
-- Base HEAD was `fa8493fa933e4dbaeeeadb0625337736b398355e`; targeted remediation is committed as `06ba0296adc3831d36f5039125426f07f82ed1af` and pushed to `origin/ci/diagnostics`.
-- `.github/workflows/queueless-ci-diagnostics.yml`: standalone test URI now disables retryable writes.
-- `server/scripts/migrateMemberships.js`: migration refuses to use the implicit localhost fallback when both `--db` and explicit `MONGODB_URI` are absent; CLI usage documents the explicit URI requirement.
-- `server/tests/queueIntegrity.test.js`: the expected second completion response now follows the current invalid-transition contract (400), while retaining the exactly-once served counter assertion.
-- The run tested ancestor `04f7443`; later changes in `fa8493f` correct the two test fixtures above, browser cancellation classification, and axe API usage.
+Uncommitted remediation in the diagnostic worktree:
 
-## Verification since recovery
+- `server/src/utils/transaction.js` and `server/tests/transaction.test.js`: recognize the observed standalone retryable-writes failure as an unsupported-transaction signature; add fallback/session-cleanup coverage.
+- `server/tests/queueIntegrity.test.js`: allow either valid 400/409 losing-race response while preserving exactly-once assertions.
+- `.github/workflows/queueless-ci-diagnostics.yml` and `client/e2e/playwright.config.js`: clear the standalone test URI for E2E so the replica-set URI is selected.
+- `client/e2e/specs/accessibility.e2e.spec.js`: use `body` for landing-page axe checks.
+- `client/e2e/fixtures.js`: classify known Socket.IO polling POST cancellation errors.
+- `client/e2e/specs/appointment-management.e2e.spec.js`: use project-specific booking data and scoped appointment cards to avoid cross-project record collisions.
+- `server/scripts/e2e-server.cjs`: give each seeded customer a distinct phone number, consistent with the duplicate-active-token rule.
+- `client/e2e/specs/functional.e2e.spec.js`: target the named General Service instead of the first service link.
 
-- Focused migration guard: `node --test --test-name-pattern='missing required DB configuration is refused' tests\migration.test.js` — 1 passed, 0 failed, exit 0.
-- `git diff --check` passed.
-- `node --check server\scripts\migrateMemberships.js` passed.
-- Database-backed queue and standalone retry-write cases have not yet been rerun; local Windows MongoMemoryServer startup is a known `spawn UNKNOWN` blocker. Use Linux CI.
-- In run `49457122056`, setup, replica/standalone startup, lifecycle probes, DB-helper regression, transaction checks, backend smoke, password hashing, analytics/QR, hierarchy/membership, and invitation stages passed. Backend batch 1 failed, batch 2 passed, and batch 3 is in progress; failed-job logs are not available from the GitHub log endpoint until the overall job completes. Later stages remain pending.
+No Counter Connect workspace or feature branch has been modified. Do not merge, deploy, or change production credentials.
 
-## Evidence
+## Verification since latest source edits
 
-- Downloaded artifact directory: `%TEMP%\queueless-ci-evidence-49450203401-20261215-085815\extracted`
+- Transaction unit tests: 3 passed, 0 failed.
+- Focused transaction unit tests: 5 passed, 0 failed, 0 skipped; these cover the fallback matcher, session cleanup, and non-transactional retry path.
+- `node --check` passed for all nine changed JavaScript files after the E2E seed/selector corrections.
+- `npm run test:e2e -- --list`: 93 tests in 7 files; Playwright configuration and test collection succeeded without starting the database.
+- A full `node --test tests/transaction.test.js` attempt on Windows failed at MongoMemoryServer startup with the known `spawn UNKNOWN` restriction. No database-backed result was produced; use Linux CI.
+- The database-backed tests, new browser behavior, and E2E topology selection are not verified locally; Windows MongoMemoryServer startup is known to fail with `spawn UNKNOWN`. Use Linux CI.
+- Previously corrected migration missing-URI test passed locally (1/1) and in run `49457122056`.
+- Previously corrected direct-counter and appointment-reconciliation fixtures passed in run `49457122056`.
+
+## Evidence paths
+
+- Run `49457122056` artifact: `%TEMP%\queueless-ci-evidence-49457122056-20261215-040520\extracted`
 - Backend report: `tmp\ql_diag_backend.log`
 - Per-file reports: `tmp\ql_diag_b1.json` through `tmp\ql_diag_b6.json`
 - Browser report: `tmp\ql_diag_browsers.log`
 - Playwright error contexts and media: `home\runner\work\Queueless\Queueless\client\test-results\`
-- Artifact includes test-only diagnostic output; do not copy raw output into public documentation.
+- Older run artifact: `%TEMP%\queueless-ci-evidence-49450203401-20261215-085815\extracted`
+- Evidence contains test-only diagnostic output; do not copy raw output into public documentation.
 
-## Next actions
+## Exact next actions
 
-1. Read run `49457122056` and its jobs/logs; verify standalone counter creation/deletion, migration URI refusal, and queue concurrency in Linux CI.
-2. If targeted backend cases pass, evaluate full backend and browser results from that same run, then remediate any remaining failures before another full matrix.
-3. Reevaluate browser failures after the standalone URI correction and the already-applied `fa8493f` fixture fixes.
+1. In this workspace, run `git status --short`, inspect `git diff`, `git diff --check`, `node --check` for changed JS files, and rerun `node --test tests/transaction.test.js`.
+2. Review and commit only the listed scoped remediation and this checkpoint update to `ci/diagnostics`; exclude evidence files, secrets, and unrelated changes.
+3. Push the focused commit and inspect the resulting workflow once. Confirm standalone transaction fallback behavior, E2E replica-set selection, backend counts, and per-browser/accessibility results.
+4. If targeted failures remain, use their exact CI evidence for focused fixes and rerun related cases before another full matrix. Do not claim completion until every mandatory gate passes on one final reviewed commit.
 
-Exact local state check:
+Local state commands:
 
 ```powershell
 git -C 'C:\Users\abhis\.codex\worktrees\ql-lifecycle\QueueLess' status --short

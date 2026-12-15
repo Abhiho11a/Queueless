@@ -375,6 +375,11 @@ test('unsupported transaction detection requires the standalone server error sig
     codeName: 'IllegalOperation',
     message: 'Transaction numbers are only allowed on a replica set member or mongos',
   }), true);
+  assert.equal(isUnsupportedTransactionError({
+    code: 20,
+    codeName: 'IllegalOperation',
+    message: 'This MongoDB deployment does not support retryable writes. Please add retryWrites=false to your connection string.',
+  }), true);
   assert.equal(isUnsupportedTransactionError(new Error('application says replica set member')), false);
   assert.equal(isUnsupportedTransactionError({
     code: 11000,
@@ -412,6 +417,34 @@ test('unsupported transactions retry the operation without a session after endin
   mongoose.startSession = async () => ({
     withTransaction: async () => {
       const error = new Error('Transaction numbers are only allowed on a replica set member or mongos');
+      error.code = 20;
+      error.codeName = 'IllegalOperation';
+      throw error;
+    },
+    endSession: async () => { ended = true; },
+  });
+  try {
+    let receivedSession = undefined;
+    const result = await withTransaction(async (session) => {
+      receivedSession = session;
+      return 'standalone fallback';
+    });
+    assert.equal(result, 'standalone fallback');
+    assert.equal(receivedSession, null);
+    assert.equal(ended, true);
+  } finally {
+    mongoose.startSession = originalStartSession;
+  }
+});
+
+test('retryable-write topology errors retry the operation without a session after ending the failed session', async () => {
+  const originalStartSession = mongoose.startSession;
+  let ended = false;
+  mongoose.startSession = async () => ({
+    withTransaction: async () => {
+      const error = new Error(
+        'This MongoDB deployment does not support retryable writes. Please add retryWrites=false to your connection string.'
+      );
       error.code = 20;
       error.codeName = 'IllegalOperation';
       throw error;

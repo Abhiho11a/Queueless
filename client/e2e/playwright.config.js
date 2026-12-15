@@ -69,6 +69,9 @@ export default defineConfig({
         // pass it through so E2E does not depend on MongoMemoryServer binary download.
         ...(process.env.TEST_DB_MODE ? { TEST_DB_MODE: process.env.TEST_DB_MODE } : {}),
         ...(process.env.TEST_MONGODB_URI ? { TEST_MONGODB_URI: process.env.TEST_MONGODB_URI } : {}),
+        // The workflow also exposes a standalone URI for backend fallback tests;
+        // E2E must use the replica set for real transaction behavior.
+        TEST_MONGODB_STANDALONE_URI: '',
       },
     },
     {

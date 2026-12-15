@@ -51,8 +51,11 @@ async function joinAcmeQueue(page) {
   await cancelLeftoverTicket(page);
 
   await page.goto(`${APP}/org/acme-services/services`);
-  await expect(page.getByText('General Service').first()).toBeVisible({ timeout: 15000 });
-  await page.locator('a[href*="/join/"]').first().click();
+  const serviceCard = page
+    .locator('.group')
+    .filter({ has: page.getByRole('heading', { name: 'General Service', exact: true }) });
+  await expect(serviceCard).toBeVisible({ timeout: 15000 });
+  await serviceCard.locator('a[href*="/join/"]').click();
   await expect(page.getByText('Issue Digital Ticket')).toBeVisible({ timeout: 15000 });
 
   await page.click('button[type="submit"]:has-text("Issue Digital Ticket")');

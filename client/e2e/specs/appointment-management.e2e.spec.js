@@ -59,36 +59,40 @@ function getUtcDate(offsetDays = 0) {
   return date.toISOString().slice(0, 10);
 }
 
-test('Customer books, views and cancels an eligible appointment', async ({ page }) => {
+test('Customer books, views and cancels an eligible appointment', async ({ page }, testInfo) => {
   await login(page, 'customer7@queueless.com');
   await openBookingForm(page);
-  await bookFromForm(page, { name: 'Customer Seven', date: getUtcDate(1) });
+  const projectOffset = ['chromium', 'firefox', 'webkit'].indexOf(testInfo.project.name) + 1;
+  const appointmentDate = getUtcDate(projectOffset);
+  await bookFromForm(page, { name: `Customer Seven ${testInfo.project.name}`, date: appointmentDate });
 
-  await expect(page.getByText('BOOKED', { exact: true })).toBeVisible();
-  await expect(page.getByText(getUtcDate(1), { exact: true })).toBeVisible();
+  const appointmentCard = page.getByText(appointmentDate, { exact: true }).locator('xpath=../../..');
+  await expect(appointmentCard.getByText('BOOKED', { exact: true })).toBeVisible();
   page.once('dialog', (dialog) => dialog.accept());
-  await page.getByTitle('Cancel Reservation').click();
+  await appointmentCard.getByTitle('Cancel Reservation').click();
   await expect(page.getByText('Appointment Cancelled')).toBeVisible();
 });
 
-test('Staff confirms and checks in a customer appointment through the existing queue workflow', async ({ browser, page }) => {
+test('Staff confirms and checks in a customer appointment through the existing queue workflow', async ({ browser, page }, testInfo) => {
   test.setTimeout(90_000);
   const staffContext = await browser.newContext();
   const staffPage = await staffContext.newPage();
+  const appointmentCustomerName = `Customer Eight ${testInfo.project.name}`;
   try {
     await login(page, 'customer8@queueless.com');
     await cancelLeftoverTicket(page);
     await openBookingForm(page);
-    await bookFromForm(page, { name: 'Customer Eight', date: getUtcDate() });
+    await bookFromForm(page, { name: appointmentCustomerName, date: getUtcDate() });
 
     await login(staffPage, 'staff@acme.test');
     await expect(staffPage).toHaveURL(/\/staff\/dashboard/);
     await staffPage.getByRole('button', { name: 'Appointments', exact: true }).click();
-    await expect(staffPage.getByText('Customer Eight', { exact: true })).toBeVisible({ timeout: 20_000 });
+    const appointmentCard = staffPage.getByText(appointmentCustomerName, { exact: true }).locator('xpath=../..');
+    await expect(appointmentCard).toBeVisible({ timeout: 20_000 });
 
-    await staffPage.getByRole('button', { name: 'Confirm', exact: true }).click();
-    await expect(staffPage.getByText('CONFIRMED', { exact: true })).toBeVisible();
-    await staffPage.getByRole('button', { name: 'Check in', exact: true }).click();
+    await appointmentCard.getByRole('button', { name: 'Confirm', exact: true }).click();
+    await expect(appointmentCard.getByText('CONFIRMED', { exact: true })).toBeVisible();
+    await appointmentCard.getByRole('button', { name: 'Check in', exact: true }).click();
     await expect(staffPage.getByText('IN_QUEUE', { exact: true })).toBeVisible();
     await expect(page.getByText('IN_QUEUE', { exact: true })).toBeVisible({ timeout: 20_000 });
 

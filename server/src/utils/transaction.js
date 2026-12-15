@@ -2,6 +2,8 @@ const mongoose = require('mongoose');
 
 const STANDALONE_TRANSACTION_MESSAGE =
   /Transaction numbers are only allowed on a replica set member or mongos/i;
+const STANDALONE_RETRYABLE_WRITES_MESSAGE =
+  /This MongoDB deployment does not support retryable writes/i;
 const TRANSACTION_TIMEOUT_MS = 30000;
 
 function isUnsupportedTransactionError(error) {
@@ -9,7 +11,10 @@ function isUnsupportedTransactionError(error) {
     if (
       candidate.code === 20 &&
       candidate.codeName === 'IllegalOperation' &&
-      STANDALONE_TRANSACTION_MESSAGE.test(String(candidate.message || ''))
+      (
+        STANDALONE_TRANSACTION_MESSAGE.test(String(candidate.message || '')) ||
+        STANDALONE_RETRYABLE_WRITES_MESSAGE.test(String(candidate.message || ''))
+      )
     ) {
       return true;
     }
