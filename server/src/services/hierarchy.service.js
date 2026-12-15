@@ -219,7 +219,7 @@ const createCounter = async (organizationId, data) => {
         role: 'STAFF',
         organizationId,
         status: 'ACTIVE',
-      }], { session });
+      }], session ? { session } : {});
 
       // Create organization membership
       await OrganizationMembership.create([{
@@ -230,11 +230,11 @@ const createCounter = async (organizationId, data) => {
         branchIds: [],
         serviceIds: [],
         counterIds: [counter._id],
-      }], { session });
+      }], session ? { session } : {});
 
       // Assign staff to counter
       counter.currentStaffId = staffUser[0]._id;
-      await counter.save({ session });
+      await counter.save(session ? { session } : {});
     });
   }
 
