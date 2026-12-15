@@ -66,4 +66,32 @@ jobs:
                           mt=req.get('method')
                           net[(mt if mt in ('GET','POST','OPTIONS','PATCH','DELETE','PUT') else '-',loc,status,label)]+=1
           print('::notice::Network failure categories '+str(net.most_common(24)))
+          # Windows indicate proximity in archived timestamps, not a timeout or a
+          # test exception. A response-bearing failure is still separate.
+          timing=collections.Counter()
+          window_groups=collections.Counter()
+          for path in root.rglob('trace.zip'):
+              with zipfile.ZipFile(path) as archive:
+                  for name in archive.namelist():
+                      if not name.endswith('.network'): continue
+                      snapshots=[json.loads(line).get('snapshot',{}) for line in archive.read(name).splitlines()]
+                      documents=collections.defaultdict(list)
+                      for s in snapshots:
+                          headers=s.get('request',{}).get('headers',[])
+                          if any(item['name'].lower() in ('sec-fetch-dest', 'sec-fetch-mode') and item['value'].lower() in ('document','navigate') for item in headers):
+                              if isinstance(s.get('_monotonicTime'),(int,float)): documents[s.get('_frameref')].append(s['_monotonicTime'])
+                      for s in snapshots:
+                          if s.get('response',{}).get('status') not in (-1,0): continue
+                          loc=safe_url(s.get('request',{}).get('url',''))
+                          if not (loc.endswith('/bundle') or '/socket.io/' in loc): continue
+                          mark=s.get('_monotonicTime')
+                          frame=s.get('_frameref')
+                          if not isinstance(mark,(int,float)) or not documents[frame]:
+                              timing[(loc,'no matching timestamp')]+=1
+                              continue
+                          finished=mark+max(0,s.get('time',0))
+                          offset=min(documents[frame],key=lambda t:abs(t-finished))-finished
+                          band='within 100ms' if abs(offset)<=100 else 'within 500ms' if abs(offset)<=500 else 'farther than 500ms'
+                          timing[(loc,band)]+=1
+          print('::notice::Document navigation proximity '+str(timing.most_common(24)))
           PY
