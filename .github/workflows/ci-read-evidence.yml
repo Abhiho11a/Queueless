@@ -49,3 +49,22 @@ jobs:
                   axe.append((part.split(']')[0] if part.startswith(('chromium]','firefox]','webkit]')) else '?',[t for t in ['Error','Timeout','selector','include','main','No elements','critical','serious','analyze','violation','context','frame','TypeError','default is not a constructor'] if t in part[:1600]]))
           print('::notice::axe',axe)
           PY
+      - name: Classify errors using fixed categories and source locations
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, collections
+          def read(name):
+              return next(pathlib.Path('evidence').rglob(name)).read_text(errors='replace')
+          backend = read('ql_diag_backend.log')
+          labels = ['transaction','replica set','standalone','not supported','authorization','permission','MONGODB_URI','REFUSED','validation','duplicate','required','timed out','TypeError','CastError','membership','not authorized','forbidden','strict','must','500','session','undefined','null','cannot','MongoServerError','E11000','operation failed','rollback','unavailable','connection','expected','status','JWT_SECRET','CLIENT_URL','CORS_ORIGIN','production','test database','invalid','error','refuse']
+          for case in re.split(r'(?m)^\s*not ok ',backend)[1:]:
+              if not re.match(r'(84 |132 |201 |283 |\d+ - BUG-11: concurrent|\d+ - does not create collections|\d+ - refuses NODE_ENV)',case): continue
+              block = case.split('  ...')[0][:5000]
+              print('::notice::case',case.split()[0],re.findall(r'[\w.]+\.test\.js:\d+',block)[:4], [l for l in labels if l.lower() in block.lower()], re.findall(r'\b[1-5]\d\d\b',block)[:8])
+          browser = re.sub(r'\x1b\[[0-9;]*m','',read('ql_diag_browsers.log'))
+          tags = ['TypeError','context is not a function','newContext','browserContext','constructor','page.context','_channel','undefined','diagnostics','failedRequests','failedResponses','consoleErrors','pageErrors','NS_BINDING_ABORTED','Load request cancelled','cancelled','cancelled by','aborted','NS_ERROR','Failed to fetch','Timeout','locator','Received: 429','429','401','403','500','CORS','Target closed','Navigation','strict mode','not a function','Cannot read properties','not found','expect(received)']
+          rows = collections.Counter()
+          for part in re.split(r'(?m)^\s*\d+\) \[',browser)[1:]:
+              rows[tuple(t for t in tags if t.lower() in part[:1800].lower())]+=1
+          print('::notice::errors',rows.most_common(16))
+          PY
