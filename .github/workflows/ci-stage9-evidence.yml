@@ -1,4 +1,4 @@
-name: Recover Stage 9 evidence
+name: Recover focused Stage 9 errors
 on:
   push:
     branches: [ci/diagnostics]
@@ -9,35 +9,35 @@ permissions:
 jobs:
   recover:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        engine: [chromium, firefox, webkit]
     steps:
       - uses: actions/download-artifact@v4
         with:
-          run-id: 49487108616
+          run-id: 49505641982
           github-token: ${{ github.token }}
-          name: ci-diagnostics-evidence
+          name: stage9-focused-${{ matrix.engine }}
           path: evidence
-      - name: Publish sanitized Playwright failure summaries
+      - name: Classify failed cases
         run: |
           python3 - <<'PY'
-          import pathlib, re, json, collections
+          import pathlib, re, json
           root = pathlib.Path('evidence')
-          log = next(root.rglob('ql_diag_browsers.log')).read_text(errors='replace')
-          log = re.sub(r'\x1b\[[0-9;]*m', '', log)
-          def clean(value):
-              value = re.sub(r'(?:https?|mongodb(?:\+srv)?|wss?)://[^\s"\x27)<>\]]+', '<url>', value)
-              value = re.sub(r'[^\s"\x27<>]+@[^\s"\x27<>]+', '<email>', value)
-              value = re.sub(r'[a-zA-Z0-9_\-.]{20,}', '<redacted>', value)
-              value = re.sub(r'(?i)(?:bearer|password|secret|token)=?\s+[^\s,]+', '<redacted>', value)
-              return value.replace('%','%25').replace('\n','%0A').replace('\r','%0D')
+          report = json.loads(next(root.rglob('ql-playwright.json')).read_text())
+          tags = ['access control checks', 'WebSocket is closed', 'dynamically imported module', 'NS_BINDING_ABORTED', 'Load request cancelled', 'strict mode violation', 'timed out', 'locator', 'selector', 'ticket:called', 'ticket:completed', 'ticket:status', '404', '429', '500', 'NetworkError', 'TypeError', 'color-contrast', 'Failed to fetch', 'unhandled', 'aborted', 'Browser diagnostics', 'Target closed']
           rows = []
-          for m in re.finditer(r'^\s*\d+\) \[(chromium|firefox|webkit)\] › (?P<location>[\w./-]+\.spec\.js:\d+:\d+) › (?P<title>[^\n]+)\n(?P<body>[\s\S]*?)(?=^\s*\d+\) \[|^\s*\d+ failed|\Z)', log, re.M):
-              body = m['body']
-              lines = [x.strip() for x in body.splitlines() if re.search(r'^\s*(?:Error:|TypeError:|Test timeout|TimeoutError:|Expected|Received|Locator:|at |\+\s+"|Browser diagnostics|Rule:|Impact:|Element location:|Fix any|Fix all)', x)]
-              # Include only the first lines from the Playwright failure report.
-              rows.append([m[1],m['location'],m['title'].strip(' ─'),[clean(x[:360]) for x in lines[:17]],'screenshot' in body,'trace.zip' in body])
-          print('::notice::Recovered counts '+str(collections.Counter(r[0] for r in rows)))
-          for i in range(0,len(rows),5):
-              print('::notice::Cases '+json.dumps(rows[i:i+5],ensure_ascii=True))
-          if not rows:
-              raise RuntimeError('No numbered Playwright failure sections found')
+          def visit(s):
+              for spec in s.get('specs',[]):
+                  for test in spec['tests']:
+                      for result in test['results']:
+                          if result['status']!='failed': continue
+                          msg = re.sub(r'\x1b\[[0-9;]*m','',result.get('error',{}).get('message',''))
+                          if 'color-contrast' in msg:
+                              for x in re.findall(r'(?i)(?:foreground color|background color|contrast ratio|bg-[a-z-]+-\d+|text-[a-z-]+-\d+|[\w-]+\.e2e\.spec\.js:\d+)[^\n]{0,90}',msg):
+                                  if re.fullmatch(r'[0-9A-Za-z .,#()/:;_+=\-]{1,122}',x): print('::notice::Contrast '+x)
+                          rows.append([spec['file'],spec['line'],[x for x in tags if x.lower() in msg.lower()]])
+              for child in s.get('suites',[]): visit(child)
+          for s in report['suites']: visit(s)
+          print('::notice::Focused failures '+json.dumps(rows))
           PY
