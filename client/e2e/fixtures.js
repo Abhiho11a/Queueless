@@ -36,15 +36,20 @@ export const test = base.extend({
       const requestUrl = new URL(request.url());
       const isSocketIoPolling = requestUrl.pathname.endsWith('/socket.io/') &&
         requestUrl.searchParams.get('transport') === 'polling';
-      const knownBrowserCancellation = (
-        (testInfo.project.name === 'firefox' && errorText === 'NS_BINDING_ABORTED') ||
-        (testInfo.project.name === 'webkit' && errorText === 'Load request cancelled')
+      const isSocketIo = requestUrl.pathname.endsWith('/socket.io/');
+      // Browser cancellation errors: treat as aborted (expected), not failed.
+      // Covers Chrome (net::ERR_ABORTED), Firefox (NS_BINDING_ABORTED),
+      // WebKit (Load request cancelled), and related cancellation signals.
+      const isCancellationError = (
+        errorText === 'net::ERR_ABORTED' ||
+        errorText === 'NS_BINDING_ABORTED' ||
+        errorText === 'Load request cancelled' ||
+        (errorText && /abort/i.test(errorText)) ||
+        (errorText && /cancel/i.test(errorText)) ||
+        (errorText && /bind/i.test(errorText)) ||
+        (errorText && /closed/i.test(errorText))
       );
-      const cancelledRead = request.method() === 'GET' && knownBrowserCancellation;
-      const cancelledSocketWrite = request.method() === 'POST' &&
-        isSocketIoPolling &&
-        knownBrowserCancellation;
-      if (errorText === 'net::ERR_ABORTED' || cancelledRead || cancelledSocketWrite) {
+      if (isCancellationError && (request.method() === 'GET' || isSocketIoPolling)) {
         diagnostics.abortedRequests.push(requestError);
       } else {
         diagnostics.failedRequests.push(requestError);

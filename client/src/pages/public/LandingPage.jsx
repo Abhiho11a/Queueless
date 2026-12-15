@@ -170,7 +170,7 @@ export default function LandingPage() {
               </div>
               <div className="leading-none">
                 <span className="block text-[1.15rem] font-extrabold tracking-tight text-slate-900">QueueLess</span>
-                <span className="hidden sm:block text-[10px] font-semibold tracking-[0.18em] uppercase text-slate-400 mt-1">Smart Queue Platform</span>
+                <span className="hidden sm:block text-[10px] font-semibold tracking-[0.18em] uppercase text-slate-600 mt-1">Smart Queue Platform</span>
               </div>
             </a>
 
