@@ -1,0 +1,51 @@
+name: Read diagnostic regression evidence
+on:
+  push:
+    branches: [ci/diagnostics]
+    paths: ['.github/workflows/ci-read-evidence.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 49450203401
+          github-token: ${{ github.token }}
+          name: ci-diagnostics-evidence
+          path: evidence
+      - name: Summarize retained results without executing artifact content
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, collections
+          def read(name):
+              return next(pathlib.Path('evidence').rglob(name)).read_text(errors='replace')
+          backend = read('ql_diag_backend.log')
+          rows = []
+          for case in re.split(r'(?m)^not ok ',backend)[1:]:
+              file = re.search(r'[\w.]+\.test\.js:\d+',case)
+              codes = re.findall(r'(?:expected|actual): (\d{1,4})\b',case[:1500])
+              tags = ['transaction','replica set','standalone','authorization','permission','MONGODB_URI','TEST_DB_MODE','REFUSED','validation','duplicate','required','timed out','TypeError','CastError','membership','not supported','unauthorized','forbidden']
+              rows.append((file[0] if file else 'unknown',codes,[t for t in tags if t.lower() in case[:1600].lower()]))
+          print('::notice::backend',rows)
+          PY
+      - name: Count failed cases by engine
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, collections
+          def read(name):
+              return next(pathlib.Path('evidence').rglob(name)).read_text(errors='replace')
+          for name in ('transactions','stage6c_b2','stage6c_b3','stage6c_b5'):
+              data = read('ql_diag_'+name+'.log')
+              print('::notice::',name,re.findall(r'^# (tests|pass|fail) (\d+)',data,re.M),re.findall(r'=== END ([\w.]+) status=(FAIL|TIMEOUT)',data))
+          browser = re.sub(r'\x1b\[[0-9;]*m','',read('ql_diag_browsers.log'))
+          failures = re.findall(r'^\s*\d+\) \[(chromium|firefox|webkit)\].*?([\w.-]+\.spec\.js:\d+)',browser,re.M)
+          print('::notice::browser failures',dict(collections.Counter(engine for engine,file in failures)),dict(collections.Counter(file for engine,file in failures)))
+          axe = []
+          for part in re.split(r'(?m)^\s*\d+\) \[',browser)[1:]:
+              if 'accessibility.' in part[:180]:
+                  axe.append((part.split(']')[0] if part.startswith(('chromium]','firefox]','webkit]')) else '?',[t for t in ['Error','Timeout','selector','include','main','No elements','critical','serious','analyze','violation','context','frame','TypeError','default is not a constructor'] if t in part[:1600]]))
+          print('::notice::axe',axe)
+          PY
